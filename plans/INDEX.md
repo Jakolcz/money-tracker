@@ -7,8 +7,8 @@ Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in syn
 
 | Plan | Status | Needs | Updated |
 | --- | --- | --- | --- |
-| **[001 Foundation](001-foundation/MASTER-PLAN.md)** | Planned | | 2026-12-28 |
-| [001-01 Repo layout and cleanup](001-foundation/01-repo-layout.md) | Planned | | 2026-12-28 |
+| **[001 Foundation](001-foundation/MASTER-PLAN.md)** | In Progress | | 2026-12-28 |
+| [001-01 Repo layout and cleanup](001-foundation/01-repo-layout.md) | Done | | 2026-12-28 |
 | [001-02 Imperative backend](001-foundation/02-imperative-backend.md) | Planned | 001-01 | 2026-12-28 |
 | [001-03 Sign-in on the backend](001-foundation/03-backend-auth.md) | Planned | 001-02 | 2026-12-28 |
 | [001-04 Frontend shell](001-foundation/04-frontend-shell.md) | Planned | 001-03 | 2026-12-28 |

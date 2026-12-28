@@ -1,0 +1,21 @@
+# Explicit name: the default is the folder name, and qvak's compose file is in a folder called infra too.
+name: money-tracker-dev
+
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_DB: moneytracker
+      POSTGRES_USER: moneytracker
+      POSTGRES_PASSWORD: moneytracker
+    ports:
+      - "5433:5432"
+    volumes:
+      # Since version 18 the image refuses a mount at /data.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -h localhost -U moneytracker
+      interval: 5s
+
+volumes:
+  db-data:

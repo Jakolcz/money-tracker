@@ -1,6 +1,6 @@
 # 001 Foundation — master plan
 
-- **Status:** Planned
+- **Status:** In Progress
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 

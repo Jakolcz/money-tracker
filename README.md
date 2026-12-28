@@ -1,79 +1,30 @@
 # money-tracker
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
+A web app that replaces a personal finance spreadsheet: monthly budget, portfolio and wealth history.
+Several people can use it, and each sees only their own data.
 
-If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
+**Status:** being rebuilt. The code in `backend/` is still a 2025 prototype that must not be deployed;
+[plan 001](plans/001-foundation/MASTER-PLAN.md) replaces it. The prototype does not use the development
+database below yet; that comes with [001-02](plans/001-foundation/02-imperative-backend.md).
 
-## Running the application in dev mode
+## Run it
 
-You can run your application in dev mode that enables live coding using:
+You need JDK 25 in `JAVA_HOME` and Docker. From the repo root:
 
-```shell script
-./mvnw quarkus:dev
+```shell
+docker compose -f infra/compose.dev.yml up -d   # Postgres on port 5433
+cd backend
+./mvnw quarkus:dev                              # http://localhost:8080
 ```
 
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
+Run the tests with `./mvnw test` in `backend/`.
 
-## Packaging and running the application
+## Docs
 
-The application can be packaged using:
+- [Architecture](docs/ARCHITECTURE.md): decisions, data model, calculation rules and API
+- [Plans](plans/INDEX.md): what is done and what comes next
+- [CLAUDE.md](CLAUDE.md): code rules and all commands
 
-```shell script
-./mvnw package
-```
+## License
 
-It produces the `quarkus-run.jar` file in the `target/quarkus-app/` directory.
-Be aware that it’s not an _über-jar_ as the dependencies are copied into the `target/quarkus-app/lib/` directory.
-
-The application is now runnable using `java -jar target/quarkus-app/quarkus-run.jar`.
-
-If you want to build an _über-jar_, execute the following command:
-
-```shell script
-./mvnw package -Dquarkus.package.jar.type=uber-jar
-```
-
-The application, packaged as an _über-jar_, is now runnable using `java -jar target/*-runner.jar`.
-
-## Creating a native executable
-
-You can create a native executable using:
-
-```shell script
-./mvnw package -Dnative
-```
-
-Or, if you don't have GraalVM installed, you can run the native executable build in a container using:
-
-```shell script
-./mvnw package -Dnative -Dquarkus.native.container-build=true
-```
-
-You can then execute your native executable with: `./target/money-tracker-1.0-SNAPSHOT-runner`
-
-If you want to learn more about building native executables, please consult <https://quarkus.io/guides/maven-tooling>.
-
-## Related Guides
-
-- REST ([guide](https://quarkus.io/guides/rest)): A Jakarta REST implementation utilizing build time processing and
-  Vert.x. This extension is not compatible with the quarkus-resteasy extension, or any of the extensions that depend on
-  it.
-- REST Qute ([guide](https://quarkus.io/guides/qute-reference#rest_integration)): Qute integration for Quarkus REST.
-  This extension is not compatible with the quarkus-resteasy extension, or any of the extensions that depend on it.
-- Jacoco - Code Coverage ([guide](https://quarkus.io/guides/tests-with-coverage)): Jacoco test coverage support
-- Reactive PostgreSQL client ([guide](https://quarkus.io/guides/reactive-sql-clients)): Connect to the PostgreSQL
-  database using the reactive pattern
-
-## Provided Code
-
-### REST
-
-Easily start your REST Web Services
-
-[Related guide section...](https://quarkus.io/guides/getting-started-reactive#reactive-jax-rs-resources)
-
-### REST Qute
-
-Create your web page using Quarkus REST and Qute
-
-[Related guide section...](https://quarkus.io/guides/qute#type-safe-templates)
+[Apache 2.0](LICENSE)
