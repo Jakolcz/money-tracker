@@ -38,7 +38,8 @@ export function stubApi(store: { lines: StoredLine[]; rates: Rate[] }) {
       const own = lines.filter((line) => line.type === type)
       if (own.length === 0) return []
       const part = total(own.map((line) => line.value))
-      const items = own.map(({ type: _, ...item }) => item)
+      // The contract gives the type once for the group. JSON leaves out what is undefined.
+      const items = own.map((line) => ({ ...line, type: undefined }))
       return [{ type, total: part, share: all && part !== null ? round((part / all) * 100, 1) : null, items }]
     })
     return { total: all, types, rates: store.rates }

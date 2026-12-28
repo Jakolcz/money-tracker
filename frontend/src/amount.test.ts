@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatAmount, formatCzk, parseAmount } from './amount.ts'
+import { formatAmount, formatCzk, formatQuantity, parseAmount, parseUnsigned } from './amount.ts'
 
 test.each([
   ['1 234,50', 1234.5],
@@ -34,4 +34,37 @@ test.each(['1,234', '-0.001', '1 000,000'])('refuses more than two decimals in %
 
 test('refuses more than 12 digits before the decimals', () => {
   expect(parseAmount('1000000000000').error).toMatch(/příliš velká/)
+})
+
+test.each([0.12345678, 0.00000001, 0.5, 25.125, 1234567.89])('reads back %d as a quantity of EUR or BTC', (quantity) => {
+  expect(parseAmount(formatQuantity(quantity), 'BTC')).toEqual({ amount: quantity })
+  expect(parseAmount(`${formatQuantity(quantity)} EUR`, 'EUR')).toEqual({ amount: quantity })
+})
+
+test.each([
+  [0.12345678, '0,12345678'],
+  [0.00000001, '0,00000001'],
+  [0.5, '0,50'],
+  [258, '258,00'],
+])('shows %d with the decimals it has, but at least two', (quantity, text) => {
+  expect(formatQuantity(quantity)).toBe(text)
+})
+
+test('EUR and BTC can have eight decimals, but not more', () => {
+  expect(parseAmount('0.12345678', 'BTC')).toEqual({ amount: 0.12345678 })
+  expect(parseAmount('0,123456789', 'EUR').error).toMatch(/osm desetinných míst/)
+})
+
+test('an amount with a unit of another currency is refused', () => {
+  expect(parseAmount('100 EUR').error).toMatch(/jako číslo/)
+  expect(parseAmount('100 Kč', 'EUR').error).toMatch(/jako číslo/)
+})
+
+test('a number that JavaScript would change is refused', () => {
+  expect(parseAmount('1234567,12345678', 'BTC')).toEqual({ amount: 1234567.12345678 })
+  expect(parseAmount('12345678,12345678', 'BTC').error).toMatch(/15 číslic/)
+})
+
+test.each(['-5', '−5', ' - 5'])('%j is refused where a minus makes no sense', (text) => {
+  expect(parseUnsigned(text).error).toMatch(/bez minusu/)
 })

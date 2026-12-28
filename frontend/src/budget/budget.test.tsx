@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { act } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { App } from '../App.tsx'
 import { hasUnsaved } from '../editing/unsaved.ts'
+import {
+  alerts, click, comeBack, confirm, control, endScreen, fetchMock, holdAnswers, loseAnswers, open, settle, startScreen,
+  status, submit, text, type, waiting, writes,
+} from '../testScreen.tsx'
 import { stubApi } from './stubApi.ts'
 
 vi.mock('@clerk/react', () => ({
@@ -23,88 +23,13 @@ const rent = { ...line, id: 'rent', name: 'Nájem', amount: -3000 }
 const food = { ...line, id: 'food', name: 'Jídlo', amount: -200, weekly: true }
 
 let api: ReturnType<typeof stubApi>
-let root: Root
-const fetchMock = vi.fn<typeof fetch>()
-const confirm = vi.fn<(text?: string) => boolean>()
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.useFakeTimers({ now: new Date('2027-01-15T12:00:00Z'), toFake: ['Date'] })
   api = stubApi({ '2027-01': { weeks: 4, weeksLeft: 3, balance: 5000, items: [{ ...salary }, { ...rent }, { ...food }] } })
-  vi.stubGlobal('fetch', fetchMock.mockReset().mockImplementation(api.fetch))
-  vi.stubGlobal('confirm', confirm.mockReset().mockReturnValue(true))
-  const container = document.createElement('div')
-  document.body.replaceChildren(container)
-  root = createRoot(container)
+  startScreen(api)
 })
 
-afterEach(async () => {
-  // An answer that is never let go would block the calls of the next test.
-  while (waiting.length) {
-    waiting.splice(0).forEach((letGo) => letGo())
-    await settle()
-  }
-  await act(async () => root.unmount())
-})
-
-/** Lets everything on the way arrive. */
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)))
-
-async function open(path: string) {
-  const router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] })
-  await act(async () => root.render(<RouterProvider router={router} />))
-  await settle()
-  return router
-}
-
-const text = () => document.body.textContent.replace(/\s/g, ' ')
-
-/** Finds a control the way a screen reader names it, so a missing label fails the test. */
-function control<T extends HTMLElement = HTMLInputElement>(name: string) {
-  const found = Array.from(document.querySelectorAll<HTMLElement>('input, button, a')).filter((element) => {
-    const label = document.querySelector(`label[for="${element.id}"]`) ?? element.closest('label') ?? element
-    return (element.getAttribute('aria-label') ?? label.textContent).startsWith(name)
-  })
-  if (found.length !== 1) throw new Error(`${found.length} controls called ${name}`)
-  return found[0] as T
-}
-
-function click(name: string) {
-  return act(async () => control<HTMLElement>(name).click())
-}
-
-function type(name: string, value: string) {
-  return act(async () => {
-    const input = control(name)
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-}
-
-/** Sends the form the way Enter does. */
-async function submit(name: string) {
-  await act(async () => control(name).form!.requestSubmit())
-  await settle()
-}
-
-const alerts = () => Array.from(document.querySelectorAll('[role=alert]'), (alert) => alert.textContent)
-const status = () => document.querySelector('[role=status]')?.textContent.replace(/\s/g, ' ')
-const writes = () => fetchMock.mock.calls.filter(([, init]) => init?.method).map(([, init]) => JSON.parse(String(init?.body)))
-
-const waiting: (() => void)[] = []
-
-/** Holds answers back until the test lets them go one by one. */
-function holdAnswers() {
-  fetchMock.mockImplementation(async (url, init) => {
-    const answer = await api.fetch(url, init)
-    await new Promise<void>((resolve) => waiting.push(resolve))
-    return answer
-  })
-  return async function letGo() {
-    await act(async () => waiting.shift()!())
-    await settle()
-  }
-}
+afterEach(endScreen)
 
 test('/ shows the current month with the totals from the API', async () => {
   await open('/')
@@ -599,12 +524,6 @@ test('leaving unsaved text on purpose drops it', async () => {
   expect(control('Zůstatek na účtu').value.replace(/\s/g, ' ')).toBe('5 000,00')
 })
 
-/** The user switches back to the tab. */
-async function comeBack() {
-  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
-  await settle()
-}
-
 test('coming back to the page shows what changed on another device', async () => {
   await open('/')
   api.budgets['2027-01'].balance = 1000
@@ -710,14 +629,6 @@ test('sending a new line twice quickly adds it once', async () => {
   await letGo()
   expect(writes()).toHaveLength(1)
 })
-
-/** Lets the server do every write, but not its answer through. */
-function loseAnswers(failure: () => Promise<Response>) {
-  fetchMock.mockImplementation(async (url, init) => {
-    const answer = await api.fetch(url, init)
-    return init?.method ? failure() : answer
-  })
-}
 
 test.each([
   ['no answer', () => Promise.reject(new TypeError('Failed to fetch'))],

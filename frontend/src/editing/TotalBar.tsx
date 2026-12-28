@@ -24,7 +24,7 @@ export function TotalBar({ label, value, saving, note, ref }: Props) {
           Přepočítávám…
         </span>
       </div>
-      <p ref={ref} tabIndex={ref ? -1 : undefined} role="status" className="text-3xl font-semibold wrap-anywhere tabular-nums">
+      <p ref={ref} tabIndex={ref ? -1 : undefined} role="status" className="w-fit text-3xl font-semibold wrap-anywhere tabular-nums">
         <span className="sr-only">{label} </span>
         {value}
       </p>

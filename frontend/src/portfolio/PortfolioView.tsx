@@ -1,0 +1,137 @@
+import { type ReactNode, useRef, useState } from 'react'
+import { formatCzk } from '../amount.ts'
+import { AddNew } from '../editing/AddNew.tsx'
+import { ErrorNote } from '../editing/ErrorNote.tsx'
+import { OutdatedNote } from '../editing/OutdatedNote.tsx'
+import { TotalBar } from '../editing/TotalBar.tsx'
+import { useLeaveQuestion } from '../editing/unsaved.ts'
+import type { Save } from '../editing/useSaved.ts'
+import type { Draft } from './AmountForm.tsx'
+import { addLine, type Line, linesOf, type LineRequest, type Portfolio } from './api.ts'
+import { LineForm } from './LineForm.tsx'
+import { LineRow } from './LineRow.tsx'
+import { TypeHeader } from './TypeHeader.tsx'
+
+type Props = {
+  portfolio: Portfolio
+  saving: boolean
+  outdated: boolean
+  save: Save<Portfolio>
+  refresh: () => Promise<void>
+}
+
+export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Props) {
+  /** What was typed over the amounts, by the id of the line. */
+  const [drafts, setDrafts] = useState<Record<string, Draft | undefined>>({})
+  /** Name of a line that turned out to be deleted elsewhere. */
+  const [gone, setGone] = useState<string>()
+  const total = useRef<HTMLParagraphElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+
+  useLeaveQuestion()
+
+  const lines = linesOf(portfolio)
+  const unsaved = lines.filter(({ id }) => drafts[id] && !drafts[id].sending).length
+  const withoutValue = lines.filter((line) => line.value === null)
+  const missingRates = [...new Set(withoutValue.map((line) => line.currency))].join(' a ')
+
+  const focusTotal = () => total.current?.focus({ preventScroll: true })
+
+  /** Goes to the next amount in the list, and from the last one to the total. */
+  function focusNext(input: HTMLInputElement) {
+    const inputs = Array.from(list.current!.querySelectorAll<HTMLInputElement>('input[data-amount]'))
+    const next = inputs[inputs.indexOf(input) + 1]
+    if (next) next.focus()
+    else focusTotal()
+  }
+
+  function onGone(line: Line) {
+    // The row may be going away with the whole page.
+    if (!total.current) return
+    setGone(line.name)
+    // The user may already be typing in another line.
+    const focused = document.activeElement
+    if (!focused || focused === document.body || focused.closest('li[id]')?.id === line.id) focusTotal()
+    refresh().catch(() => {})
+  }
+
+  let note: ReactNode
+  if (outdated) note = <OutdatedNote refresh={refresh} />
+  else if (unsaved > 0) {
+    note = (
+      <>
+        Neuložené částky: {unsaved}.{' '}
+        <button
+          type="button"
+          aria-label="Uložit všechny neuložené částky"
+          className="underline"
+          onClick={() => {
+            // This button goes away. A row with a mistake takes the focus over.
+            focusTotal()
+            list.current!.querySelectorAll<HTMLFormElement>('form[data-amount-unsaved]').forEach((row) => row.requestSubmit())
+          }}
+        >
+          Uložit
+        </button>
+      </>
+    )
+  }
+
+  return (
+    <div data-unsaved={saving || undefined}>
+      <TotalBar
+        ref={total}
+        label="Celkem"
+        value={portfolio.total === null ? `chybí kurz ${missingRates}` : formatCzk(portfolio.total)}
+        saving={saving}
+        note={note}
+      />
+
+      {portfolio.total === null && (
+        <p className="mt-4 rounded border border-neutral-400 p-3 wrap-anywhere">
+          Bez kurzu {missingRates} nemají hodnotu řádky: {withoutValue.map((line) => line.name).join(', ')}. Součet bez
+          nich by byl špatně, proto tu není. Server stahuje kurzy sám každou hodinu, takže stačí přijít později. Částky
+          můžete upravovat i teď.
+        </p>
+      )}
+      {gone !== undefined && <ErrorNote>Řádek „{gone}“ už na serveru není, nejspíš ho někdo smazal.</ErrorNote>}
+
+      {lines.length === 0 ? (
+        <p className="py-6">Portfolio je zatím prázdné. Přidejte první řádek, třeba spořicí účet nebo akciový fond.</p>
+      ) : (
+        // One list for all types. With a list for each, a line that gets another type would be built anew and forget
+        // its form and what was typed.
+        <ul ref={list} className="divide-y divide-neutral-200">
+          {portfolio.types.flatMap(({ type, total: subtotal, share }) => [
+            <TypeHeader key={type} type={type} total={subtotal} share={share} />,
+            ...lines
+              .filter((line) => line.type === type)
+              .map((line) => (
+                <LineRow
+                  key={line.id}
+                  line={line}
+                  rate={portfolio.rates.find(({ currency }) => currency === line.currency)}
+                  draft={drafts[line.id]}
+                  onDraft={(change) => setDrafts((all) => ({ ...all, [line.id]: change(all[line.id]) }))}
+                  onNext={focusNext}
+                  save={save}
+                  refresh={refresh}
+                  onDeleted={focusTotal}
+                  onGone={() => onGone(line)}
+                />
+              )),
+          ])}
+        </ul>
+      )}
+
+      <div className="mt-3">
+        <AddNew
+          what="řádek"
+          add={(line: LineRequest) => save(() => addLine(line))}
+          refresh={refresh}
+          form={(props) => <LineForm {...props} />}
+        />
+      </div>
+    </div>
+  )
+}
