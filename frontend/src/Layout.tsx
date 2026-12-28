@@ -1,13 +1,15 @@
 import { UserButton } from '@clerk/react'
-import { NavLink, Outlet } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 
 const links = [
-  { to: '/', label: 'Rozpočet' },
-  { to: '/portfolio', label: 'Portfolio' },
-  { to: '/vyvoj', label: 'Vývoj' },
+  { to: '/', label: 'Rozpočet', current: /^\/($|rozpocet\/)/ },
+  { to: '/portfolio', label: 'Portfolio', current: /^\/portfolio/ },
+  { to: '/vyvoj', label: 'Vývoj', current: /^\/vyvoj/ },
 ]
 
 export function Layout() {
+  const { pathname } = useLocation()
+
   return (
     <>
       <header className="border-b border-neutral-200">
@@ -18,14 +20,15 @@ export function Layout() {
             aria-label="Hlavní navigace"
             className="fixed inset-x-0 bottom-0 flex border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] sm:static sm:h-full sm:border-0 sm:pb-0"
           >
-            {links.map(({ to, label }) => (
-              <NavLink
+            {links.map(({ to, label, current }) => (
+              <Link
                 key={to}
                 to={to}
+                aria-current={current.test(pathname) ? 'page' : undefined}
                 className="flex h-14 flex-1 items-center justify-center border-t-2 border-transparent text-neutral-600 -outline-offset-2 hover:text-neutral-950 aria-[current=page]:border-teal-800 aria-[current=page]:font-semibold aria-[current=page]:text-teal-800 sm:h-full sm:border-t-0 sm:border-b-2 sm:px-4"
               >
                 {label}
-              </NavLink>
+              </Link>
             ))}
           </nav>
           <div className="ml-auto flex">

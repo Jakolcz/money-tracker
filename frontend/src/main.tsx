@@ -2,7 +2,7 @@ import { csCZ } from '@clerk/localizations/cs-CZ'
 import { ClerkProvider } from '@clerk/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
+import { createBrowserRouter, RouterProvider } from 'react-router'
 import { apiBaseUrl } from './api/client.ts'
 import { App } from './App.tsx'
 import './index.css'
@@ -21,6 +21,9 @@ const localization = {
   },
 }
 
+// `useBlocker` works only with a router created this way. The routes themselves are in App.
+const router = createBrowserRouter([{ path: '*', element: <App /> }])
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {missing ? (
@@ -36,9 +39,7 @@ createRoot(document.getElementById('root')!).render(
         signInUrl="/"
         waitlistUrl="/cekaci-listina"
       >
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </ClerkProvider>
     )}
   </StrictMode>,
