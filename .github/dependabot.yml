@@ -27,6 +27,9 @@ updates:
       # openapi-typescript 7 needs TypeScript 5.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Vitest 5 does not support Node 25, which is used locally. Remove this with Node 26.
+      - dependency-name: vitest
+        update-types: ["version-update:semver-major"]
     groups:
       react:
         patterns:
