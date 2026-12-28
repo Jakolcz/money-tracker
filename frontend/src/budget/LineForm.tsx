@@ -1,41 +1,52 @@
 import { type SubmitEvent, useId, useState } from 'react'
 import { formatAmount, parseAmount } from '../amount.ts'
 import { Button } from '../Button.tsx'
-import { errorText } from '../errorText.ts'
+import { saveErrorText } from '../errorText.ts'
 import { AmountField } from './AmountField.tsx'
 import type { Line, LineRequest } from './api.ts'
 import { ErrorNote } from './ErrorNote.tsx'
+import { useDraft } from './unsaved.ts'
+
+type Fields = { name: string; income: boolean; amount: string; weekly: boolean; note: string }
 
 type Props = {
   /** Missing for a new line. */
   line?: Line
+  draftName: string
   onSave: (fields: Omit<LineRequest, 'paid'>) => Promise<void>
+  onSaved: () => void
   onDelete?: () => Promise<void>
   onClose: () => void
 }
 
-export function LineForm({ line, onSave, onDelete, onClose }: Props) {
+export function LineForm({ line, draftName, onSave, onSaved, onDelete, onClose }: Props) {
   const id = useId()
-  const [saved] = useState({
-    name: line?.name ?? '',
-    amount: line ? formatAmount(line.amount) : '',
-    weekly: line?.weekly ?? false,
-    note: line?.note ?? '',
-  })
-  const [fields, setFields] = useState(saved)
+  /** Only what was changed, so that the rest follows the line when it is loaded again. */
+  const [draft, setDraft] = useDraft<Partial<Fields>>(draftName)
   const [errors, setErrors] = useState<{ name?: string; amount?: string; save?: string }>({})
   const [saving, setSaving] = useState(false)
 
-  const change = (part: Partial<typeof fields>) => setFields((current) => ({ ...current, ...part }))
+  const saved: Fields = {
+    name: line?.name ?? '',
+    income: line ? line.amount > 0 : false,
+    amount: line ? formatAmount(Math.abs(line.amount)) : '',
+    weekly: line?.weekly ?? false,
+    note: line?.note ?? '',
+  }
+  const fields = { ...saved, ...draft }
+  const unsaved = (Object.keys(saved) as (keyof Fields)[]).some((field) => fields[field] !== saved[field])
 
-  /** On success the parent takes this form away, so only a failure is left to handle. */
-  async function run(action: () => Promise<void>) {
+  const change = (part: Partial<Fields>) => !saving && setDraft((current) => ({ ...current, ...part }))
+
+  async function run(action: () => Promise<void>, onDone?: () => void) {
     setSaving(true)
     setErrors({})
     try {
       await action()
+      setDraft(() => undefined)
+      onDone?.()
     } catch (failure) {
-      setErrors({ save: `Neuloženo. ${errorText(failure)}` })
+      setErrors({ save: saveErrorText(failure) })
       setSaving(false)
     }
   }
@@ -44,13 +55,24 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
     event.preventDefault()
     if (saving) return
     const name = fields.name.trim()
-    const { amount, error } = parseAmount(fields.amount)
-    if (!name || amount === undefined) {
-      setErrors({ name: name ? undefined : 'Napište název.', amount: error })
+    const parsed = parseAmount(fields.amount)
+    // Taking the minus as an expense, or ignoring it, would both be a guess.
+    const amountError = /^\s*[-−]/.test(fields.amount)
+      ? 'Částku napište bez minusu a nad ní vyberte výdaj, nebo příjem.'
+      : parsed.error
+    if (!name || amountError || parsed.amount === undefined) {
+      setErrors({ name: name ? undefined : 'Napište název.', amount: amountError })
       event.currentTarget.querySelector<HTMLElement>(`[name=${name ? 'amount' : 'name'}]`)?.focus()
       return
     }
-    void run(() => onSave({ name, amount, weekly: fields.weekly, note: fields.note.trim() || null }))
+    const amount = fields.income ? parsed.amount : -parsed.amount
+    void run(() => onSave({ name, amount, weekly: fields.weekly, note: fields.note.trim() || null }), onSaved)
+  }
+
+  function close() {
+    if (!line && unsaved && !window.confirm('Opravdu zahodit rozepsaný řádek?')) return
+    setDraft(() => undefined)
+    onClose()
   }
 
   return (
@@ -59,7 +81,7 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
       onSubmit={submit}
       aria-label={line ? `Upravit řádek ${line.name}` : 'Nový řádek'}
       aria-busy={saving}
-      data-unsaved={fields !== saved || undefined}
+      data-unsaved={unsaved || undefined}
       className="my-3 space-y-4 rounded border border-neutral-400 p-3 aria-busy:opacity-60"
     >
       <div>
@@ -79,9 +101,22 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
         />
         {errors.name && <ErrorNote id={`${id}-name-error`}>{errors.name}</ErrorNote>}
       </div>
+      <div role="radiogroup" aria-label="Druh" className="flex gap-6">
+        {[false, true].map((income) => (
+          <label key={String(income)} className="flex min-h-11 items-center gap-2">
+            <input
+              type="radio"
+              name="kind"
+              checked={fields.income === income}
+              onChange={() => change({ income })}
+              className="size-5 shrink-0 accent-teal-800"
+            />
+            {income ? 'Příjem' : 'Výdaj'}
+          </label>
+        ))}
+      </div>
       <AmountField
         label="Částka (Kč)"
-        hint="Výdaj napište s minusem, příjem bez něj."
         autoFocus={!!line}
         readOnly={saving}
         value={fields.amount}
@@ -92,7 +127,7 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
         <input
           type="checkbox"
           checked={fields.weekly}
-          onChange={(event) => !saving && change({ weekly: event.target.checked })}
+          onChange={(event) => change({ weekly: event.target.checked })}
           className="size-6 shrink-0 accent-teal-800"
         />
         Platí se každý týden
@@ -114,7 +149,7 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
         <Button type="submit" look="primary">
           {saving ? 'Ukládám…' : line ? 'Uložit' : 'Přidat'}
         </Button>
-        <Button onClick={onClose} disabled={saving}>
+        <Button onClick={close} disabled={saving}>
           {line ? 'Zrušit' : 'Zavřít'}
         </Button>
         {onDelete && (

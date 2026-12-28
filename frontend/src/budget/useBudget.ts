@@ -1,8 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
+import { ApiError } from '../api/client.ts'
 import { type Budget, enqueue, getBudget } from './api.ts'
+import { hasUnsaved } from './unsaved.ts'
 
 /** Sends a change and shows the budget from the answer. Rejects when the change was not saved. */
 export type Save = (request: (budget: Budget) => Promise<Budget>) => Promise<void>
+
+/** Only a 4xx is certain. After anything else, such as a lost answer, the change may have been saved. */
+export const isRefused = (error: unknown) =>
+  error instanceof ApiError && error.status !== undefined && error.status >= 400 && error.status < 500
+
+/** Calls back when the page is looked at again, for example after a week in the background of a phone. */
+export function useOnReturn(callback: () => void) {
+  useEffect(() => {
+    const onChange = () => {
+      if (document.visibilityState === 'visible') callback()
+    }
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
+  })
+}
 
 /** Loads one budget. For another `key`, mount the component again. */
 export function useBudget(key: string) {
@@ -10,9 +27,12 @@ export function useBudget(key: string) {
   const [attempt, setAttempt] = useState(0)
   const [pending, setPending] = useState(0)
   const latest = useRef<Budget>(undefined)
+  /** The server may hold something newer than `latest`, from another device or from an answer that got lost. */
+  const stale = useRef(false)
 
   function show(budget: Budget) {
     latest.current = budget
+    stale.current = false
     setState({ budget })
   }
 
@@ -29,18 +49,35 @@ export function useBudget(key: string) {
     setAttempt((n) => n + 1)
   }
 
+  /** Loads the budget again and keeps showing the old one until then. */
+  const refresh = () => enqueue(async () => show(await getBudget(key)))
+
+  useOnReturn(() => {
+    stale.current = true
+    // An unsaved form could disappear with its line. The next save loads the budget instead.
+    if (!hasUnsaved()) refresh().catch(() => {})
+  })
+
   // The request is built only when its turn comes, from the answer to the previous one. Requests hold the whole line
-  // or budget, so building it earlier would put back what the previous one changed.
+  // or budget, so building it from older data would put back what has changed since.
   async function save(request: (budget: Budget) => Promise<Budget>) {
     setPending((n) => n + 1)
     try {
-      await enqueue(async () => show(await request(latest.current!)))
+      await enqueue(async () => {
+        if (stale.current && latest.current) show(await getBudget(key))
+        try {
+          show(await request(latest.current!))
+        } catch (error) {
+          if (!isRefused(error)) stale.current = true
+          throw error
+        }
+      })
     } finally {
       setPending((n) => n - 1)
     }
   }
 
-  return { ...state, saving: pending > 0, reload, save }
+  return { ...state, saving: pending > 0, reload, refresh, save }
 }
 
 /**

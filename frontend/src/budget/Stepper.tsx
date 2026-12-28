@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { Button } from '../Button.tsx'
-import { errorText } from '../errorText.ts'
+import { saveErrorText } from '../errorText.ts'
 import { ErrorNote } from './ErrorNote.tsx'
 import { useChoice } from './useBudget.ts'
 
@@ -25,7 +25,7 @@ export function Stepper({ label, value, max, onSave }: Props) {
           +
         </Button>
       </div>
-      {steps.error !== undefined && <ErrorNote>Neuloženo. {errorText(steps.error)}</ErrorNote>}
+      {steps.error !== undefined && <ErrorNote>{saveErrorText(steps.error)}</ErrorNote>}
     </div>
   )
 }

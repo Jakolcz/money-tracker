@@ -1,47 +1,74 @@
-import { type SubmitEvent, useState } from 'react'
-import { formatAmount, parseAmount } from '../amount.ts'
+import { type Ref, type SubmitEvent, useRef, useState } from 'react'
+import { parseAmount } from '../amount.ts'
 import { Button } from '../Button.tsx'
-import { errorText } from '../errorText.ts'
+import { saveErrorText } from '../errorText.ts'
 import { AmountField } from './AmountField.tsx'
 
-type Props = { balance: number | null; onSave: (balance: number | null) => Promise<void> }
-
-export function BalanceForm({ balance, onSave }: Props) {
+type Props = {
+  saved: string
   /** What was typed and is not saved yet. */
-  const [draft, setDraft] = useState<string>()
+  draft?: string
+  onDraft: (update: (current?: string) => string | undefined) => void
+  onSave: (balance: number | null) => Promise<void>
+  inputRef: Ref<HTMLInputElement>
+}
+
+export function BalanceForm({ saved, draft, onDraft, onSave, inputRef }: Props) {
   const [error, setError] = useState<string>()
+  const saveButton = useRef<HTMLButtonElement>(null)
+  const unsaved = draft !== undefined && draft !== saved
+
+  function discard() {
+    onDraft(() => undefined)
+    setError(undefined)
+  }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault()
-    if (draft === undefined) return
+    if (!unsaved) return discard()
     const parsed: { amount?: number | null; error?: string } = draft.trim() ? parseAmount(draft) : { amount: null }
     setError(parsed.error)
     if (parsed.amount === undefined) return
     try {
       await onSave(parsed.amount)
       // Something newer may have been typed while this was on its way.
-      setDraft((current) => (current === draft ? undefined : current))
+      onDraft((current) => (current === draft ? undefined : current))
       setError(undefined)
     } catch (failure) {
-      setError(`Neuloženo. ${errorText(failure)}`)
+      setError(saveErrorText(failure))
     }
   }
-
-  const unsaved = draft !== undefined
 
   return (
     <form noValidate onSubmit={submit} data-unsaved={unsaved || undefined}>
       <AmountField
+        ref={inputRef}
         label="Zůstatek na účtu (Kč)"
-        value={draft ?? (balance == null ? '' : formatAmount(balance))}
-        onChange={setDraft}
+        signed
+        value={draft ?? saved}
+        onChange={(text) => onDraft(() => text)}
         error={error}
-        hint={unsaved && !error ? 'Zatím neuloženo.' : undefined}
       >
-        <Button type="submit" look={unsaved ? 'primary' : 'secondary'}>
+        <Button ref={saveButton} type="submit" look={unsaved ? 'primary' : 'secondary'}>
           Uložit
         </Button>
       </AmountField>
+      {unsaved && (
+        <p className="text-sm text-neutral-600">
+          Zatím neuloženo.{' '}
+          <button
+            type="button"
+            className="min-h-8 underline"
+            onClick={() => {
+              discard()
+              // This button goes away. The field would open the keyboard of a phone.
+              saveButton.current?.focus()
+            }}
+          >
+            Vrátit původní
+          </button>
+        </p>
+      )}
     </form>
   )
 }

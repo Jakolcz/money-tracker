@@ -1,19 +1,28 @@
 // @vitest-environment happy-dom
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App.tsx'
 import { stubApi } from './stubApi.ts'
+import { hasUnsaved } from './unsaved.ts'
+
+/** `signIn` is set by the mock, for changing the state while the page is open. */
+const clerk = vi.hoisted(() => ({ signIn: undefined as ((signedIn: boolean) => void) | undefined }))
 
 vi.mock('@clerk/react', () => ({
   getToken: async () => 'test-token',
+  useAuth: () => ({ userId: 'user_1' }),
   ClerkLoading: () => null,
   ClerkFailed: () => null,
-  Show: ({ when, children }: { when: string; children: React.ReactNode }) => (when === 'signed-in' ? children : null),
+  Show: function Show({ when, children }: { when: string; children: React.ReactNode }) {
+    const [signedIn, setSignedIn] = useState(true)
+    if (when === 'signed-in') clerk.signIn = setSignedIn
+    return when === 'signed-in' && signedIn ? children : null
+  },
+  UserButton: () => null,
   SignIn: () => null,
   Waitlist: () => null,
-  UserButton: () => null,
 }))
 
 const line = { weekly: false, paid: false, note: null }
@@ -27,6 +36,7 @@ const fetchMock = vi.fn<typeof fetch>()
 const confirm = vi.fn<(text?: string) => boolean>()
 
 beforeEach(() => {
+  sessionStorage.clear()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.useFakeTimers({ now: new Date('2027-01-15T12:00:00Z'), toFake: ['Date'] })
   api = stubApi({ '2027-01': { weeks: 4, weeksLeft: 3, balance: 5000, items: [{ ...salary }, { ...rent }, { ...food }] } })
@@ -117,14 +127,14 @@ test('/ shows the current month with the totals from the API', async () => {
 
 test('ticking a line saves it, and the hint on an unpaid income goes away', async () => {
   await open('/')
-  expect(text().match(/Až výplata dorazí, odškrtněte ji/g)).toHaveLength(1)
+  expect(text().match(/Až peníze přijdou, zaškrtněte řádek/g)).toHaveLength(1)
 
-  await click('Výplata')
+  await click('Přijato: Výplata')
   await settle()
 
-  expect(control('Výplata').checked).toBe(true)
+  expect(control('Přijato: Výplata').checked).toBe(true)
   expect(status()).toContain('1 400,00 Kč')
-  expect(text()).not.toContain('Až výplata dorazí')
+  expect(text()).not.toContain('Až peníze přijdou')
   expect(api.budgets['2027-01'].items[0]).toEqual({ ...salary, paid: true })
 })
 
@@ -132,20 +142,20 @@ test('quick changes are sent one after another, each on top of the answer before
   await open('/')
   const letGo = holdAnswers()
 
-  await click('Výplata')
-  await click('Nájem')
+  await click('Přijato: Výplata')
+  await click('Zaplaceno: Nájem')
   await click('Zbývá týdnů: ubrat')
   await settle()
   // Shown right away, but only the first one is on its way.
-  expect([control('Výplata').checked, control('Nájem').checked]).toEqual([true, true])
+  expect([control('Přijato: Výplata').checked, control('Zaplaceno: Nájem').checked]).toEqual([true, true])
   expect(waiting).toHaveLength(1)
 
   await letGo()
-  expect([control('Výplata').checked, control('Nájem').checked]).toEqual([true, true])
+  expect([control('Přijato: Výplata').checked, control('Zaplaceno: Nájem').checked]).toEqual([true, true])
   await letGo()
   await letGo()
 
-  expect([control('Výplata').checked, control('Nájem').checked]).toEqual([true, true])
+  expect([control('Přijato: Výplata').checked, control('Zaplaceno: Nájem').checked]).toEqual([true, true])
   // 5000 - 2 × 200
   expect(status()).toContain('4 600,00 Kč')
 })
@@ -201,7 +211,7 @@ test.each([
   await type('Zůstatek na účtu', '6000')
   await click('Upravit řádek Nájem')
   await type('Název', 'Nájem a energie')
-  await type('Částka', '-3 500,50')
+  await type('Částka', '3 500,50')
   await type('Poznámka', 'do patnáctého')
   fetchMock.mockImplementation(failure)
 
@@ -209,7 +219,7 @@ test.each([
   await submit('Název')
 
   const typed = () => ['Zůstatek na účtu', 'Název', 'Částka', 'Poznámka'].map((name) => control(name).value)
-  expect(typed()).toEqual(['6000', 'Nájem a energie', '-3 500,50', 'do patnáctého'])
+  expect(typed()).toEqual(['6000', 'Nájem a energie', '3 500,50', 'do patnáctého'])
   expect(alerts()).toEqual([expect.stringContaining(message), expect.stringContaining(message)])
   expect(status()).toContain('11 400,00 Kč')
 
@@ -229,11 +239,11 @@ test('a tick that was not saved goes back, says so, and does not stop the next o
   await open('/')
   fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
 
-  await click('Výplata')
-  await click('Nájem')
+  await click('Přijato: Výplata')
+  await click('Zaplaceno: Nájem')
   await settle()
 
-  expect([control('Výplata').checked, control('Nájem').checked]).toEqual([false, true])
+  expect([control('Přijato: Výplata').checked, control('Zaplaceno: Nájem').checked]).toEqual([false, true])
   expect(alerts()).toEqual([expect.stringContaining('Neuloženo')])
 })
 
@@ -260,7 +270,6 @@ test('lines are added one after another, with the focus ready for the next one',
   await click('Přidat řádek')
   await type('Název', ' Spoření ')
   await type('Částka', '100')
-  await click('Změnit znaménko: Částka')
   await click('Platí se každý týden')
   await submit('Název')
 
@@ -276,7 +285,7 @@ test('editing a paid line leaves it paid, and the focus returns to its button', 
   api.budgets['2027-01'].items[1].paid = true
   await open('/')
   await click('Upravit řádek Nájem')
-  await type('Částka', '-3100')
+  await type('Částka', '3100')
   await submit('Částka')
 
   expect(api.budgets['2027-01'].items[1]).toEqual({ ...rent, amount: -3100, paid: true })
@@ -296,6 +305,7 @@ test('a line is deleted only after a confirmation', async () => {
   await click('Smazat')
   await settle()
   expect(api.budgets['2027-01'].items).toEqual([salary, food])
+  expect(document.activeElement?.tagName).toBe('H2')
   expect(text()).not.toContain('Nájem')
 })
 
@@ -327,7 +337,7 @@ test('a past month opens from the link and can still be changed', async () => {
   expect(document.querySelector('h1')?.textContent).toBe('prosinec 2026')
   expect(status()).toContain('-2 000,00 Kč')
 
-  await click('Nájem')
+  await click('Zaplaceno: Nájem')
   await settle()
   expect(status()).toContain('1 000,00 Kč')
   expect(api.budgets['2026-12'].items[0].paid).toBe(true)
@@ -347,7 +357,7 @@ test('a new user gets from nothing to a first month', async () => {
   await click('Týdnů v měsíci: přidat')
   await click('Přidat řádek')
   await type('Název', 'Jídlo')
-  await type('Částka', '-200')
+  await type('Částka', '200')
   await click('Platí se každý týden')
   await submit('Název')
   expect(text()).toContain('Výsledek měsíce podle plánu -1 000,00 Kč')
@@ -357,7 +367,7 @@ test('a new user gets from nothing to a first month', async () => {
   await settle()
   await click('Založit z šablony')
   await settle()
-  expect(control('Jídlo').checked).toBe(false)
+  expect(control('Zaplaceno: Jídlo').checked).toBe(false)
   expect(api.budgets['2027-01']).toMatchObject({ weeks: 5, weeksLeft: 5, balance: null })
   expect(alerts()).toEqual([])
 })
@@ -369,7 +379,7 @@ test('a month that was created elsewhere in the meantime just opens', async () =
   await click('Založit z šablony')
   await settle()
 
-  expect(control('Nájem').checked).toBe(false)
+  expect(control('Zaplaceno: Nájem').checked).toBe(false)
   expect(alerts()).toEqual([])
 })
 
@@ -388,10 +398,368 @@ test('a failed load is explained and can be tried again', async () => {
   fetchMock.mockImplementation(api.fetch)
   await click('Zkusit znovu')
   await settle()
-  expect(control('Nájem').checked).toBe(false)
+  expect(control('Zaplaceno: Nájem').checked).toBe(false)
 })
 
 test('an address that is not a month leads to the current one', async () => {
   const router = await open('/rozpocet/2027-13')
   expect(router.state.location.pathname).toBe('/')
+})
+
+test('typing over an expense keeps it an expense, and an income is chosen, not typed', async () => {
+  await open('/')
+  await click('Upravit řádek Nájem')
+  expect(control('Částka').value.replace(/\s/g, ' ')).toBe('3 000,00')
+  expect([control('Výdaj').checked, control('Příjem').checked]).toEqual([true, false])
+  await type('Částka', '3100')
+  await submit('Částka')
+  expect(api.budgets['2027-01'].items[1].amount).toBe(-3100)
+
+  await click('Přidat řádek')
+  expect(control('Výdaj').checked).toBe(true)
+  await type('Název', 'Dárek')
+  await type('Částka', '700')
+  await click('Příjem')
+  await submit('Název')
+  expect(api.budgets['2027-01'].items.at(-1)).toMatchObject({ name: 'Dárek', amount: 700 })
+})
+
+test.each(['-600', '−600', ' - 1 600,00 Kč'])('a minus in %j is refused, whatever is chosen', async (amount) => {
+  await open('/')
+  await click('Upravit řádek Nájem')
+  await type('Částka', amount)
+  for (const kind of ['Výdaj', 'Příjem']) {
+    await click(kind)
+    await submit('Částka')
+    expect(alerts()).toEqual([expect.stringContaining('bez minusu')])
+  }
+  expect(control('Částka').value).toBe(amount)
+  expect(writes()).toEqual([])
+})
+
+test('the balance can be negative, with a button for keyboards without a minus', async () => {
+  await open('/')
+  const selection = () => {
+    const input = control('Zůstatek na účtu')
+    input.blur()
+    input.focus()
+    return input.value.slice(input.selectionStart!, input.selectionEnd!)
+  }
+  expect(selection().replace(/\s/g, ' ')).toBe('5 000,00')
+
+  await type('Zůstatek na účtu', '700')
+  await click('Změnit znaménko')
+  expect(control('Zůstatek na účtu').value).toBe('-700')
+  // A minus that was just added is not typed over.
+  expect(selection()).toBe('700')
+  await click('Změnit znaménko')
+  expect(control('Zůstatek na účtu').value).toBe('700')
+
+  await click('Změnit znaménko')
+  await submit('Zůstatek na účtu')
+  expect(writes()).toEqual([{ weeks: 4, weeksLeft: 3, balance: -700 }])
+})
+
+test('a line shows what is planned and what remains, and says whether it is paid', async () => {
+  api.budgets['2027-01'].items[1].paid = true
+  await open('/')
+  const rows = () => Array.from(document.querySelectorAll('li'), (row) => row.textContent.replace(/\s/g, ' '))
+  expect(rows()).toEqual([
+    expect.stringMatching(/^VýplataNepřijatoZbývá 10 000,00plán 10 000,00/),
+    expect.stringMatching(/^NájemZaplacenoZbývá 0,00plán -3 000,00/),
+    expect.stringMatching(/^JídloNezaplaceno · každý týdenZbývá -600,00plán -800,00/),
+  ])
+
+  await click('Upravit šablonu')
+  await settle()
+  await click('Přidat řádek')
+  await type('Název', 'Jídlo')
+  await type('Částka', '200')
+  await click('Platí se každý týden')
+  await submit('Název')
+  expect(rows()).toEqual([expect.stringMatching(/^Jídlokaždý týdenplán -800,00/)])
+})
+
+test('the bar says when the total does not count with the balance on the account', async () => {
+  await open('/')
+  const note = () => document.querySelectorAll('[role=status]')[1].textContent
+  expect(note()).toBe('')
+
+  await click('Zaplaceno: Nájem')
+  await settle()
+  expect(note()).toBe('Upravte i zůstatek na účtu')
+  await click('Upravte i zůstatek')
+  expect(document.activeElement).toBe(control('Zůstatek na účtu'))
+
+  await type('Zůstatek na účtu', '2000')
+  expect(note()).toBe('Nový zůstatek zatím není uložený.')
+  await submit('Zůstatek na účtu')
+  expect(note()).toBe('')
+})
+
+test('an unsaved balance can be taken back, by hand or with a button', async () => {
+  await open('/')
+  const saved = control('Zůstatek na účtu').value
+  await type('Zůstatek na účtu', '2000')
+  expect(hasUnsaved()).toBe(true)
+  await type('Zůstatek na účtu', saved)
+  expect(hasUnsaved()).toBe(false)
+
+  await type('Zůstatek na účtu', 'nesmysl')
+  await submit('Zůstatek na účtu')
+  await click('Vrátit původní')
+  expect(control('Zůstatek na účtu').value).toBe(saved)
+  expect(hasUnsaved()).toBe(false)
+  expect(alerts()).toEqual([])
+  expect(document.activeElement).toBe(control('Uložit'))
+})
+
+test('a line form counts as unsaved until its text is back or it is saved', async () => {
+  confirm.mockReturnValue(false)
+  const router = await open('/')
+  await click('Upravit řádek Nájem')
+  expect(hasUnsaved()).toBe(false)
+  await type('Název', 'Nájem a energie')
+  await click('Další měsíc')
+  await settle()
+  expect(router.state.location.pathname).toBe('/')
+  expect(control('Název').value).toBe('Nájem a energie')
+
+  await type('Název', 'Nájem')
+  expect(hasUnsaved()).toBe(false)
+  await type('Název', 'Bydlení')
+  await submit('Název')
+  expect(hasUnsaved()).toBe(false)
+})
+
+test('closing a new line that is filled in asks first', async () => {
+  confirm.mockReturnValue(false)
+  await open('/')
+  await click('Přidat řádek')
+  await type('Název', 'Dárek')
+  await click('Zavřít')
+  expect(control('Název').value).toBe('Dárek')
+
+  confirm.mockReturnValue(true)
+  await click('Zavřít')
+  await click('Přidat řádek')
+  expect(control('Název').value).toBe('')
+  await click('Zavřít')
+  expect(confirm).toHaveBeenCalledTimes(2)
+})
+
+test('leaving or closing the page while a tick is on its way asks first', async () => {
+  confirm.mockReturnValue(false)
+  const router = await open('/')
+  const wouldAsk = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  expect(wouldAsk()).toBe(false)
+  const letGo = holdAnswers()
+
+  await click('Zaplaceno: Nájem')
+  await settle()
+  expect(wouldAsk()).toBe(true)
+  await click('Další měsíc')
+  expect(router.state.location.pathname).toBe('/')
+
+  await letGo()
+  expect(wouldAsk()).toBe(false)
+  await type('Zůstatek na účtu', '1')
+  expect(wouldAsk()).toBe(true)
+})
+
+test('typed text is back after the sign-in expired and the user signed in again', async () => {
+  await open('/')
+  await type('Zůstatek na účtu', '6000')
+  await click('Upravit řádek Nájem')
+  await type('Částka', '3100')
+  fetchMock.mockResolvedValue(new Response(null, { status: 401 }))
+  await submit('Zůstatek na účtu')
+  expect(alerts()).toEqual([expect.stringContaining('Přihlášení vypršelo')])
+
+  await act(async () => clerk.signIn!(false))
+  expect(document.querySelectorAll('form')).toHaveLength(0)
+  fetchMock.mockImplementation(api.fetch)
+  await act(async () => clerk.signIn!(true))
+  await settle()
+
+  expect(control('Zůstatek na účtu').value).toBe('6000')
+  expect([control('Název').value, control('Částka').value]).toEqual(['Nájem', '3100'])
+  await submit('Částka')
+  await submit('Zůstatek na účtu')
+  expect(api.budgets['2027-01']).toMatchObject({ balance: 6000, items: [salary, { ...rent, amount: -3100 }, food] })
+  expect(Object.keys(sessionStorage)).toEqual([])
+})
+
+test('leaving unsaved text on purpose drops it', async () => {
+  await open('/')
+  await type('Zůstatek na účtu', '6000')
+  await click('Další měsíc')
+  await settle()
+  await click('Předchozí měsíc')
+  await settle()
+  expect(control('Zůstatek na účtu').value.replace(/\s/g, ' ')).toBe('5 000,00')
+})
+
+/** The user switches back to the tab. */
+async function comeBack() {
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  await settle()
+}
+
+test('coming back to the page shows what changed on another device', async () => {
+  await open('/')
+  api.budgets['2027-01'].balance = 1000
+  api.budgets['2027-01'].items[1].paid = true
+  await comeBack()
+
+  expect(control('Zaplaceno: Nájem').checked).toBe(true)
+  expect(status()).toContain('10 400,00 Kč')
+})
+
+test('coming back with something unsaved keeps it, and saving does not undo the other device', async () => {
+  await open('/')
+  await type('Zůstatek na účtu', '6000')
+  api.budgets['2027-01'].weeksLeft = 0
+  const loads = fetchMock.mock.calls.length
+  await comeBack()
+  expect(fetchMock).toHaveBeenCalledTimes(loads)
+  expect(control('Zůstatek na účtu').value).toBe('6000')
+
+  await submit('Zůstatek na účtu')
+  expect(api.budgets['2027-01']).toMatchObject({ balance: 6000, weeksLeft: 0 })
+})
+
+test('coming back in a new month opens it, but not over something unsaved', async () => {
+  await open('/')
+  await type('Zůstatek na účtu', '6000')
+  vi.setSystemTime(new Date('2027-02-01T12:00:00Z'))
+  await comeBack()
+  expect(document.querySelector('h1')?.textContent).toBe('leden 2027')
+  expect(control('Zůstatek na účtu').value).toBe('6000')
+
+  await submit('Zůstatek na účtu')
+  await comeBack()
+  expect(document.querySelector('h1')?.textContent).toBe('únor 2027')
+  expect(text()).not.toContain('Zaplaceno')
+})
+
+test('another month never shows the lines of the one before', async () => {
+  await open('/')
+  holdAnswers()
+  await click('Další měsíc')
+  expect(text()).toContain('Načítám')
+  expect(text()).not.toContain('Nájem')
+})
+
+test('an edit sent after a tick of the same line keeps the tick', async () => {
+  await open('/')
+  const letGo = holdAnswers()
+  await click('Zaplaceno: Nájem')
+  await click('Upravit řádek Nájem')
+  await type('Částka', '3100')
+  await submit('Částka')
+  await letGo()
+  await letGo()
+
+  expect(api.budgets['2027-01'].items[1]).toEqual({ ...rent, amount: -3100, paid: true })
+})
+
+test('quick steps count from the number on the screen and stay within the month', async () => {
+  await open('/')
+  const letGo = holdAnswers()
+  await click('Týdnů v měsíci: ubrat')
+  await click('Týdnů v měsíci: ubrat')
+  await click('Zbývá týdnů: přidat')
+  await letGo()
+  await letGo()
+  await letGo()
+
+  expect(writes()).toEqual([
+    { weeks: 3, weeksLeft: 3, balance: 5000 },
+    { weeks: 2, weeksLeft: 2, balance: 5000 },
+    { weeks: 2, weeksLeft: 2, balance: 5000 },
+  ])
+  expect(alerts()).toEqual([])
+})
+
+test('sending a new line twice quickly adds it once', async () => {
+  await open('/')
+  await click('Přidat řádek')
+  await type('Název', 'Dárek')
+  await type('Částka', '700')
+  const letGo = holdAnswers()
+  await submit('Název')
+  await submit('Název')
+  await letGo()
+  expect(writes()).toHaveLength(1)
+})
+
+/** Lets the server do every write, but not its answer through. */
+function loseAnswers(failure: () => Promise<Response>) {
+  fetchMock.mockImplementation(async (url, init) => {
+    const answer = await api.fetch(url, init)
+    return init?.method ? failure() : answer
+  })
+}
+
+test.each([
+  ['no answer', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ['an unreadable answer', async () => new Response('<html>')],
+  ['a 502 from the proxy', async () => new Response(null, { status: 502 })],
+])('after %s to a new line, the list is loaded and nobody is told it was not saved', async (_, failure) => {
+  await open('/')
+  await click('Přidat řádek')
+  await type('Název', 'Dárek')
+  await type('Částka', '700')
+  loseAnswers(failure)
+  await submit('Název')
+
+  expect(alerts()).toEqual([expect.stringContaining('Není jisté')])
+  expect(alerts()[0]).not.toContain('Neuloženo')
+  expect(control('Zaplaceno: Dárek').checked).toBe(false)
+  expect(control('Název').value).toBe('Dárek')
+})
+
+test('a new line whose list could not be loaded is not sent again before the list is there', async () => {
+  await open('/')
+  await click('Přidat řádek')
+  await type('Název', 'Dárek')
+  await type('Částka', '700')
+  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+  await submit('Název')
+  expect(alerts()).toEqual([expect.stringContaining('není jisté')])
+
+  fetchMock.mockReset().mockImplementation(api.fetch)
+  await submit('Název')
+  expect(writes()).toEqual([])
+  expect(alerts()).toEqual([expect.stringContaining('Seznam je teď načtený znovu')])
+
+  await submit('Název')
+  expect(writes()).toHaveLength(1)
+  expect(alerts()).toEqual([])
+})
+
+test('ticking a line that was deleted elsewhere takes it off the list and says why', async () => {
+  await open('/')
+  api.budgets['2027-01'].items.splice(1, 1)
+  await click('Zaplaceno: Nájem')
+  await settle()
+
+  expect(document.querySelectorAll('li')).toHaveLength(2)
+  expect(alerts()).toEqual([expect.stringContaining('Řádek „Nájem“ už na serveru není')])
+  expect(document.activeElement?.tagName).toBe('H2')
+})
+
+test('an edit of a line that was deleted elsewhere keeps the text until the form is closed', async () => {
+  await open('/')
+  await click('Upravit řádek Nájem')
+  await type('Částka', '3100')
+  api.budgets['2027-01'].items.splice(1, 1)
+  await submit('Částka')
+  expect(alerts()).toEqual([expect.stringContaining('Na serveru už to není')])
+  expect(control('Částka').value).toBe('3100')
+
+  await click('Zrušit')
+  await settle()
+  expect(document.querySelectorAll('li')).toHaveLength(2)
 })

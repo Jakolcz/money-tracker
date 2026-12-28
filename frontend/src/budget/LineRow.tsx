@@ -1,42 +1,82 @@
 import { useState } from 'react'
 import { formatAmount } from '../amount.ts'
+import { ApiError } from '../api/client.ts'
 import { Button } from '../Button.tsx'
-import { errorText } from '../errorText.ts'
+import { saveErrorText } from '../errorText.ts'
 import { deleteLine, type Line, type LineRequest, updateLine } from './api.ts'
 import { ErrorNote } from './ErrorNote.tsx'
 import { LineForm } from './LineForm.tsx'
+import { useDraft } from './unsaved.ts'
 import { type Save, useChoice } from './useBudget.ts'
 
-type Props = { line: Line; template: boolean; save: Save; onDeleted: () => void }
+type Props = {
+  line: Line
+  template: boolean
+  save: Save
+  onTicked: () => void
+  onDeleted: () => void
+  /** The line was deleted elsewhere. */
+  onGone: () => void
+}
 
-export function LineRow({ line, template, save, onDeleted }: Props) {
+const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
+
+export function LineRow({ line, template, save, onTicked, onDeleted, onGone }: Props) {
+  const draftName = `line:${line.id}`
+  const [draft] = useDraft(draftName)
   /** Undefined until the first edit, so that the focus returns to the button only after one. */
-  const [editing, setEditing] = useState<boolean>()
+  const [editing, setEditing] = useState(draft ? true : undefined)
+  const [gone, setGone] = useState(false)
 
   const update = (change: Partial<LineRequest>) =>
     save((budget) => updateLine(budget.items.find(({ id }) => id === line.id) ?? line, change))
-  const paid = useChoice(line.paid, (value) => update({ paid: value }))
+  const paid = useChoice(line.paid, async (value) => {
+    try {
+      await update({ paid: value })
+    } catch (error) {
+      if (isGone(error)) return onGone()
+      throw error
+    }
+    if (value) onTicked()
+  })
 
   if (editing) {
     return (
       <li>
         <LineForm
           line={line}
-          onSave={async (fields) => {
-            await update(fields)
-            setEditing(false)
-          }}
+          draftName={draftName}
+          onSave={(fields) =>
+            update(fields).catch((error: unknown) => {
+              // Loading the list right away would take the form and its text away with the line.
+              setGone(isGone(error))
+              throw error
+            })
+          }
+          onSaved={() => setEditing(false)}
           onDelete={async () => {
-            await save(() => deleteLine(line.id))
-            onDeleted()
+            try {
+              await save(() => deleteLine(line.id))
+              onDeleted()
+            } catch (error) {
+              if (!isGone(error)) throw error
+              setEditing(false)
+              onGone()
+            }
           }}
-          onClose={() => setEditing(false)}
+          onClose={() => {
+            setEditing(false)
+            if (gone) onGone()
+          }}
         />
       </li>
     )
   }
 
-  const details = [line.weekly && 'každý týden', line.note].filter(Boolean).join(' · ')
+  const income = line.amount > 0
+  const done = income ? 'Přijato' : 'Zaplaceno'
+  const status = paid.value ? done : `Ne${done.toLowerCase()}`
+  const details = [!template && status, line.weekly && 'každý týden', line.note].filter(Boolean).join(' · ')
   const text = (
     <span className="min-w-0 break-words">
       <span className={paid.value ? 'text-neutral-600 line-through' : ''}>{line.name}</span>
@@ -53,6 +93,7 @@ export function LineRow({ line, template, save, onDeleted }: Props) {
           <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3">
             <input
               type="checkbox"
+              aria-label={`${done}: ${line.name}`}
               checked={paid.value}
               onChange={(event) => void paid.choose(event.target.checked)}
               className="size-6 shrink-0 accent-teal-800"
@@ -76,10 +117,10 @@ export function LineRow({ line, template, save, onDeleted }: Props) {
           <span aria-hidden="true">✎</span>
         </Button>
       </div>
-      {!template && line.amount > 0 && !paid.value && (
-        <p className="pb-2 pl-9 text-sm text-neutral-600">Až výplata dorazí, odškrtněte ji.</p>
+      {!template && income && !paid.value && (
+        <p className="pb-2 pl-9 text-sm text-neutral-600">Až peníze přijdou, zaškrtněte řádek.</p>
       )}
-      {paid.error !== undefined && <ErrorNote>Neuloženo. {errorText(paid.error)}</ErrorNote>}
+      {paid.error !== undefined && <ErrorNote>{saveErrorText(paid.error)}</ErrorNote>}
     </li>
   )
 }

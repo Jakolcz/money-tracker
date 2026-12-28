@@ -24,7 +24,7 @@ token tests use it. The current month is the one in `Europe/Prague`.
 3. [x] Edit in place: name, amount, weekly, note; add and delete lines, with a confirmation for delete. Amounts
    accept a decimal comma and spaces → verify: unit tests for `1 234,50`, `-500` and invalid input
 4. [x] Balance field and a "zbývá týdnů" stepper → verify: weekly lines recalculate
-5. [x] Hint on an unpaid income line: "Až výplata dorazí, odškrtněte ji" → verify: it disappears when ticked
+5. [x] Hint on an unpaid income line: "Až peníze přijdou, zaškrtněte řádek" → verify: it disappears when ticked
 6. [x] Template at `/rozpocet/sablona`, using the same list without paid and balance
 7. [x] Previous and next month links → verify: past months open and stay editable
 8. [ ] Failed saves show a message and keep what was typed → verify: with the backend stopped
@@ -40,8 +40,18 @@ token tests use it. The current month is the one in `Europe/Prague`.
   arrives last could hide the other change. The body of a call is built when its turn comes, from the last answer.
 - "Týdnů v měsíci" can be changed in a month too, otherwise a month with five weeks could not be planned. Lowering it
   lowers the weeks to come with it. It sits below the lines, because on a phone it would push them down.
-- The amount fields have a ± button: the number keyboard of an iPhone has no minus.
+- A line has a choice of Výdaj or Příjem, and its amount is typed without a sign. With a signed amount, typing over an
+  expense turned it into an income. A typed minus is refused with a message, because either reading would be a guess.
+  The balance keeps its sign, and a ± button, because the number keyboard of an iPhone has no minus.
+- Every API call ends after 15 seconds, counted from its turn and including the wait for the Clerk token. The calls
+  waiting behind it then fail at once.
+- The budget is loaded again when the page becomes visible. With something unsaved it is loaded before the next save
+  instead. Both keep an old tab from undoing changes made on another device.
+- After a failure that is not a 4xx, a new line may have been saved. The list is loaded before it can be sent again.
+- Unsaved text is kept in `sessionStorage`, under the user's id. The page goes away when the sign-in expires, and a
+  phone may drop a tab in the background. A real expiry was not tried, only simulated.
 - Leaving with something unsaved asks first. The router was switched to `createBrowserRouter` for this, because
   `useBlocker` needs it.
+- A tick raises the total until the balance is updated too, so the bar on top asks for it.
 - `happy-dom` was added for tests, because the typed text and the focus exist only in a DOM.
 - `GET /api/budgets` is not used by this screen: the links go to the previous and next month, existing or not.

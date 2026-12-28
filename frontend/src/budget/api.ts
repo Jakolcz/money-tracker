@@ -1,4 +1,4 @@
-import { apiFetch } from '../api/client.ts'
+import { ApiError, apiFetch, TimeoutError } from '../api/client.ts'
 
 // TEMPORARY: written by hand from the contract in plans/003-budget/01-budget-api.md, while the backend is being
 // built. Replace these four types with the generated ones from ../api/schema.d.ts.
@@ -7,19 +7,14 @@ export type Line = LineRequest & { id: string; planned: number; remaining: numbe
 export type BudgetRequest = { weeks: number; weeksLeft: number; balance: number | null }
 export type Budget = BudgetRequest & { key: string; result: number; leftAfterPayments: number | null; items: Line[] }
 
-// A call that hangs would block the ones waiting behind it, see `enqueue`.
-const timeout = () => AbortSignal.timeout(15_000)
-
 const write = (method: string, path: string, body?: LineRequest | BudgetRequest) =>
   apiFetch<Budget>(path, {
     method,
     headers: body && { 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body),
-    signal: timeout(),
   })
 
-export const getBudget = (key: string, signal: AbortSignal) =>
-  apiFetch<Budget>(`/api/budgets/${key}`, { signal: AbortSignal.any([signal, timeout()]) })
+export const getBudget = (key: string, signal?: AbortSignal) => apiFetch<Budget>(`/api/budgets/${key}`, { signal })
 
 export const createMonth = (month: string) => write('POST', `/api/budgets/${month}`)
 
@@ -34,13 +29,22 @@ export const updateLine = ({ id, name, amount, weekly, paid, note }: Line, chang
 export const deleteLine = (id: string) => write('DELETE', `/api/budget-items/${id}`)
 
 let queue: Promise<unknown> = Promise.resolve()
+let timeouts = 0
 
 /**
  * Runs budget calls one after another. Every answer holds the whole budget, so with two calls on the way the one
  * that arrives last could show a state without the other change.
+ *
+ * When a call times out, the ones already waiting fail with it. Otherwise each would wait for the same silence.
  */
 export function enqueue<T>(call: () => Promise<T>): Promise<T> {
-  const result = queue.then(call)
-  queue = result.catch(() => {})
+  const timeoutsBefore = timeouts
+  const result = queue.then(() => {
+    if (timeouts !== timeoutsBefore) throw new ApiError('Not sent, the call before it timed out')
+    return call()
+  })
+  queue = result.catch((error: unknown) => {
+    if (error instanceof TimeoutError) timeouts++
+  })
   return result
 }
