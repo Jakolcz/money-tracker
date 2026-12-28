@@ -13,7 +13,7 @@ pull requests.
 
 1. [ ] Group the Dependabot updates: `quarkus`, `backend` (the other Maven dependencies, minor and patch only)
    and `actions` → verify: after the merge, Insights → Dependency graph → Dependabot shows no config error
-2. [ ] Run the backend tests on every pull request, as a job named "Backend tests"
+2. [x] Run the backend tests on every pull request, as a job named "Backend tests"
    → verify: green under that name on the pull request that adds this plan
 3. [ ] Manual, after the merge: a ruleset for `main` that requires a pull request (0 approvals, there is one
    developer) and the "Backend tests" check, and blocks force pushes and deletion
