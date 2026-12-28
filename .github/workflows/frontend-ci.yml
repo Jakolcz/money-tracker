@@ -1,0 +1,50 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - ".github/workflows/frontend-ci.yml"
+  # No path filter: a required check that is skipped never reports, which would block the pull request.
+  pull_request:
+
+# A new push cancels the older run of the same pull request. On main every commit is its own group.
+concurrency:
+  group: frontend-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # The ruleset for main refers to this name.
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - run: npm ci
+      # The build writes target/openapi/openapi.json, which the types are generated from.
+      - run: sh ./mvnw -B package -DskipTests
+        working-directory: backend
+      - run: npm run generate-api
+      - name: Fail when the committed API types are stale
+        run: git diff --exit-code src/api/schema.d.ts
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
