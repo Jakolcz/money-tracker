@@ -26,6 +26,8 @@ export function useBudget(key: string) {
   const [state, setState] = useState<{ budget?: Budget; error?: unknown }>({})
   const [attempt, setAttempt] = useState(0)
   const [pending, setPending] = useState(0)
+  /** Loading it again failed, so what is shown may be old. */
+  const [outdated, setOutdated] = useState(false)
   const latest = useRef<Budget>(undefined)
   /** The server may hold something newer than `latest`, from another device or from an answer that got lost. */
   const stale = useRef(false)
@@ -33,6 +35,7 @@ export function useBudget(key: string) {
   function show(budget: Budget) {
     latest.current = budget
     stale.current = false
+    setOutdated(false)
     setState({ budget })
   }
 
@@ -50,7 +53,15 @@ export function useBudget(key: string) {
   }
 
   /** Loads the budget again and keeps showing the old one until then. */
-  const refresh = () => enqueue(async () => show(await getBudget(key)))
+  async function refresh() {
+    setOutdated(false)
+    try {
+      await enqueue(async () => show(await getBudget(key)))
+    } catch (error) {
+      setOutdated(true)
+      throw error
+    }
+  }
 
   useOnReturn(() => {
     stale.current = true
@@ -77,7 +88,7 @@ export function useBudget(key: string) {
     }
   }
 
-  return { ...state, saving: pending > 0, reload, refresh, save }
+  return { ...state, saving: pending > 0, outdated, reload, refresh, save }
 }
 
 /**

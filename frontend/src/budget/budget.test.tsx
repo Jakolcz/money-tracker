@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useState } from 'react'
+import { act, useSyncExternalStore } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -7,19 +7,25 @@ import { App } from '../App.tsx'
 import { stubApi } from './stubApi.ts'
 import { hasUnsaved } from './unsaved.ts'
 
-/** `signIn` is set by the mock, for changing the state while the page is open. */
-const clerk = vi.hoisted(() => ({ signIn: undefined as ((signedIn: boolean) => void) | undefined }))
+const clerk = vi.hoisted(() => ({ signedIn: true, expireAt: new Date(0), listeners: new Set<() => void>() }))
+
+const useSignedIn = () =>
+  useSyncExternalStore(
+    (listener) => {
+      clerk.listeners.add(listener)
+      return () => clerk.listeners.delete(listener)
+    },
+    () => clerk.signedIn,
+  )
 
 vi.mock('@clerk/react', () => ({
   getToken: async () => 'test-token',
   useAuth: () => ({ userId: 'user_1' }),
+  useSession: () => ({ isLoaded: true, session: useSignedIn() ? { expireAt: clerk.expireAt } : null }),
   ClerkLoading: () => null,
   ClerkFailed: () => null,
-  Show: function Show({ when, children }: { when: string; children: React.ReactNode }) {
-    const [signedIn, setSignedIn] = useState(true)
-    if (when === 'signed-in') clerk.signIn = setSignedIn
-    return when === 'signed-in' && signedIn ? children : null
-  },
+  Show: ({ when, children }: { when: string; children: React.ReactNode }) =>
+    (when === 'signed-in') === useSignedIn() ? children : null,
   UserButton: () => null,
   SignIn: () => null,
   Waitlist: () => null,
@@ -37,6 +43,7 @@ const confirm = vi.fn<(text?: string) => boolean>()
 
 beforeEach(() => {
   sessionStorage.clear()
+  Object.assign(clerk, { signedIn: true, expireAt: new Date('2027-01-20T12:00:00Z') })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.useFakeTimers({ now: new Date('2027-01-15T12:00:00Z'), toFake: ['Date'] })
   api = stubApi({ '2027-01': { weeks: 4, weeksLeft: 3, balance: 5000, items: [{ ...salary }, { ...rent }, { ...food }] } })
@@ -567,6 +574,16 @@ test('leaving or closing the page while a tick is on its way asks first', async 
   expect(wouldAsk()).toBe(true)
 })
 
+async function setSignedIn(signedIn: boolean) {
+  await act(async () => {
+    clerk.signedIn = signedIn
+    clerk.listeners.forEach((listener) => listener())
+  })
+  await settle()
+}
+
+const drafts = () => Object.keys(sessionStorage).filter((key) => key.startsWith('draft:'))
+
 test('typed text is back after the sign-in expired and the user signed in again', async () => {
   await open('/')
   await type('Zůstatek na účtu', '6000')
@@ -576,18 +593,44 @@ test('typed text is back after the sign-in expired and the user signed in again'
   await submit('Zůstatek na účtu')
   expect(alerts()).toEqual([expect.stringContaining('Přihlášení vypršelo')])
 
-  await act(async () => clerk.signIn!(false))
+  vi.setSystemTime(clerk.expireAt)
+  await setSignedIn(false)
   expect(document.querySelectorAll('form')).toHaveLength(0)
+  // The page may also be loaded again before the next sign-in.
+  await act(async () => root.unmount())
+  root = createRoot(document.body.firstElementChild!)
+  await open('/')
   fetchMock.mockImplementation(api.fetch)
-  await act(async () => clerk.signIn!(true))
-  await settle()
+  clerk.expireAt = new Date('2027-01-27T12:00:00Z')
+  await setSignedIn(true)
 
   expect(control('Zůstatek na účtu').value).toBe('6000')
   expect([control('Název').value, control('Částka').value]).toEqual(['Nájem', '3100'])
   await submit('Částka')
   await submit('Zůstatek na účtu')
   expect(api.budgets['2027-01']).toMatchObject({ balance: 6000, items: [salary, { ...rent, amount: -3100 }, food] })
-  expect(Object.keys(sessionStorage)).toEqual([])
+  expect(drafts()).toEqual([])
+})
+
+test('signing out drops typed text', async () => {
+  await open('/')
+  await type('Zůstatek na účtu', '6000')
+  await click('Přidat řádek')
+  await type('Název', 'Dárek')
+  expect(drafts()).toHaveLength(2)
+
+  await setSignedIn(false)
+  expect(drafts()).toEqual([])
+  await setSignedIn(true)
+  expect(control('Zůstatek na účtu').value.replace(/\s/g, ' ')).toBe('5 000,00')
+  expect(control('Přidat řádek')).toBeTruthy()
+})
+
+test('typed text is dropped when nothing says that the sign-in expired', async () => {
+  sessionStorage.setItem('draft:user_1:balance:2027-01', '"6000"')
+  clerk.signedIn = false
+  await open('/')
+  expect(drafts()).toEqual([])
 })
 
 test('leaving unsaved text on purpose drops it', async () => {
@@ -614,6 +657,24 @@ test('coming back to the page shows what changed on another device', async () =>
 
   expect(control('Zaplaceno: Nájem').checked).toBe(true)
   expect(status()).toContain('10 400,00 Kč')
+})
+
+test.each(['/', '/rozpocet/sablona'])('when %s cannot be loaded again, a note says so and tries once more', async (path) => {
+  const note = 'Možná není aktuální'
+  await open(path)
+  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+  await comeBack()
+  expect(text()).toContain(note)
+  await click(note)
+  await settle()
+  expect(text()).toContain(note)
+
+  fetchMock.mockImplementation(api.fetch)
+  api.budgets['2027-01'].balance = 1000
+  await click(note)
+  await settle()
+  expect(text()).not.toContain(note)
+  if (path === '/') expect(status()).toContain('7 400,00 Kč')
 })
 
 test('coming back with something unsaved keeps it, and saving does not undo the other device', async () => {

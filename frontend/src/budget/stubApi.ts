@@ -1,7 +1,7 @@
 import type { Budget, BudgetRequest, Line, LineRequest } from './api.ts'
 
-type StoredLine = LineRequest & { id: string }
-type StoredBudget = BudgetRequest & { items: StoredLine[] }
+type StoredLine = Omit<Line, 'planned' | 'remaining'>
+type StoredBudget = Pick<Budget, 'weeks' | 'weeksLeft' | 'balance'> & { items: StoredLine[] }
 
 const isAmount = (value: unknown) =>
   typeof value === 'number' && Math.abs(value) < 1e12 && Number(value.toFixed(2)) === value
@@ -57,7 +57,7 @@ export function stubApi(budgets: Record<string, StoredBudget> = {}) {
         budget.items.push({ ...line, id: `new-${++lastId}` })
         return [201, answer(id)]
       }
-      const { weeks, weeksLeft, balance } = body as BudgetRequest
+      const { weeks, weeksLeft, balance = null } = body as BudgetRequest
       const valid =
         weeks >= 0 && weeks <= 6 && weeksLeft >= 0 && weeksLeft <= weeks && (balance === null || isAmount(balance)) &&
         (id !== 'template' || (weeksLeft === weeks && balance === null))

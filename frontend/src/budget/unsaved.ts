@@ -1,5 +1,5 @@
-import { useAuth } from '@clerk/react'
-import { useRef, useState } from 'react'
+import { useAuth, useSession } from '@clerk/react'
+import { useEffect, useRef, useState } from 'react'
 
 /** Elements mark themselves with `data-unsaved` while they hold something that is not on the server. */
 export const hasUnsaved = () => document.querySelector('[data-unsaved]') !== null
@@ -35,4 +35,22 @@ export function useDraft<T>(name: string) {
 
 export function dropDrafts() {
   for (const key of Object.keys(sessionStorage)) if (key.startsWith(PREFIX)) sessionStorage.removeItem(key)
+}
+
+const EXPIRES_AT = 'sign-in-expires-at'
+
+/**
+ * Drops the drafts when the user signs out, and keeps them only when the sign-in has run out of time. Clerk does not
+ * say why a sign-in ended, so whatever is not an expiry by the clock counts as signing out.
+ */
+export function useDraftsEndWithSignOut() {
+  const { isLoaded, session } = useSession()
+  const expiresAt = session?.expireAt.getTime()
+
+  useEffect(() => {
+    if (!isLoaded) return
+    if (expiresAt !== undefined) sessionStorage.setItem(EXPIRES_AT, String(expiresAt))
+    // Stored, because the page may be loaded again between the expiry and this check.
+    else if (Date.now() < Number(sessionStorage.getItem(EXPIRES_AT) ?? Infinity)) dropDrafts()
+  }, [isLoaded, expiresAt])
 }

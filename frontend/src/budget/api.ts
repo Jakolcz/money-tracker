@@ -1,11 +1,11 @@
 import { ApiError, apiFetch, TimeoutError } from '../api/client.ts'
+import type { components } from '../api/schema.d.ts'
 
-// TEMPORARY: written by hand from the contract in plans/003-budget/01-budget-api.md, while the backend is being
-// built. Replace these four types with the generated ones from ../api/schema.d.ts.
-export type LineRequest = { name: string; amount: number; weekly: boolean; paid: boolean; note: string | null }
-export type Line = LineRequest & { id: string; planned: number; remaining: number }
-export type BudgetRequest = { weeks: number; weeksLeft: number; balance: number | null }
-export type Budget = BudgetRequest & { key: string; result: number; leftAfterPayments: number | null; items: Line[] }
+type Schemas = components['schemas']
+export type LineRequest = Schemas['BudgetItemRequest']
+export type Line = Schemas['BudgetItemResponse']
+export type BudgetRequest = Schemas['BudgetRequest']
+export type Budget = Schemas['BudgetResponse']
 
 const write = (method: string, path: string, body?: LineRequest | BudgetRequest) =>
   apiFetch<Budget>(path, {

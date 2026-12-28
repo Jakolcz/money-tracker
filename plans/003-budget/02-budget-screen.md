@@ -1,6 +1,6 @@
 # 003-02 Budget screen
 
-- **Status:** In Progress
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -27,15 +27,17 @@ token tests use it. The current month is the one in `Europe/Prague`.
 5. [x] Hint on an unpaid income line: "Až peníze přijdou, zaškrtněte řádek" → verify: it disappears when ticked
 6. [x] Template at `/rozpocet/sablona`, using the same list without paid and balance
 7. [x] Previous and next month links → verify: past months open and stay editable
-8. [ ] Failed saves show a message and keep what was typed → verify: with the backend stopped
+8. [x] Failed saves show a message and keep what was typed → verify: with the backend stopped
 9. [x] Check at 375 px, with keyboard only, and with a screen reader's labels on every input
-10. [ ] Replace the hand-written types in `src/budget/api.ts` with the generated ones, and go through steps 1 to 9
+10. [x] Replace the hand-written types in `src/budget/api.ts` with the generated ones, and go through steps 1 to 9
    again with the real backend
 
 ## Notes
 
-- Steps 1 to 7 and 9 were checked with an in-memory stub of the contract (`src/budget/stubApi.ts`), in tests and in a
-  browser at 320, 375 and 1280 px. Step 8 passed with a simulated network failure and a 500; a stopped backend is left.
+- Everything was checked against the real backend with locally signed tokens, on a throwaway database: a new user's way
+  to a first month, all edits, a second tab with other changes, and the backend stopped in the middle of an edit. For a
+  month with nine lines the result and the amount left matched a separate calculation. The sign-in itself was stubbed.
+- Tests use an in-memory stub of the contract, `src/budget/stubApi.ts`.
 - Calls go out one at a time. Every answer holds the whole budget, so of two calls on the way at once the one that
   arrives last could hide the other change. The body of a call is built when its turn comes, from the last answer.
 - "Týdnů v měsíci" can be changed in a month too, otherwise a month with five weeks could not be planned. Lowering it
@@ -48,8 +50,11 @@ token tests use it. The current month is the one in `Europe/Prague`.
 - The budget is loaded again when the page becomes visible. With something unsaved it is loaded before the next save
   instead. Both keep an old tab from undoing changes made on another device.
 - After a failure that is not a 4xx, a new line may have been saved. The list is loaded before it can be sent again.
+- If loading it again fails, a note says that the numbers may be old.
 - Unsaved text is kept in `sessionStorage`, under the user's id. The page goes away when the sign-in expires, and a
-  phone may drop a tab in the background. A real expiry was not tried, only simulated.
+  phone may drop a tab in the background. Clerk does not say why a sign-in ended: other tabs get the same message for
+  signing out and for an expiry. So the text stays only when the session's own `expireAt` has passed, and is dropped in
+  every other case. A real expiry and a real signing out were not tried, only simulated.
 - Leaving with something unsaved asks first. The router was switched to `createBrowserRouter` for this, because
   `useBlocker` needs it.
 - A tick raises the total until the balance is updated too, so the bar on top asks for it.

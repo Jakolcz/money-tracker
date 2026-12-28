@@ -49,9 +49,9 @@ function Month({ month }: { month: string }) {
 }
 
 function MonthBudget({ month }: { month: string }) {
-  const { budget, error, saving, reload, refresh, save } = useBudget(month)
+  const { budget, error, saving, outdated, reload, refresh, save } = useBudget(month)
 
-  if (budget) return <BudgetView budget={budget} saving={saving} save={save} refresh={refresh} />
+  if (budget) return <BudgetView budget={budget} saving={saving} outdated={outdated} save={save} refresh={refresh} />
   if (error instanceof ApiError && error.status === 404) return <MissingMonth month={month} save={save} reload={reload} />
   return <NotLoaded error={error} reload={reload} />
 }
@@ -95,7 +95,7 @@ function MissingMonth({ month, save, reload }: { month: string; save: Save; relo
 
 export function TemplatePage() {
   useTitle('Šablona měsíce')
-  const { budget, error, saving, reload, refresh, save } = useBudget('template')
+  const { budget, error, saving, outdated, reload, refresh, save } = useBudget('template')
 
   return (
     <div className="max-w-2xl">
@@ -103,7 +103,7 @@ export function TemplatePage() {
       <p className="mt-3 text-neutral-600">
         Každý nový měsíc začíná jako kopie šablony. Měsíce, které už existují, se její úpravou nezmění.
       </p>
-      {budget ? <BudgetView budget={budget} saving={saving} save={save} refresh={refresh} /> : <NotLoaded error={error} reload={reload} />}
+      {budget ? <BudgetView budget={budget} saving={saving} outdated={outdated} save={save} refresh={refresh} /> : <NotLoaded error={error} reload={reload} />}
       <p className="mt-8">
         <Link to="/" className="inline-block py-2 text-teal-800 underline">
           Přejít na aktuální měsíc

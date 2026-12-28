@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { useBeforeUnload, useBlocker } from 'react-router'
 import { formatAmount, formatCzk } from '../amount.ts'
 import { AddLine } from './AddLine.tsx'
@@ -10,10 +10,10 @@ import { Stepper } from './Stepper.tsx'
 import { dropDrafts, hasUnsaved, useDraft } from './unsaved.ts'
 import type { Save } from './useBudget.ts'
 
-type Props = { budget: Budget; saving: boolean; save: Save; refresh: () => Promise<void> }
+type Props = { budget: Budget; saving: boolean; outdated: boolean; save: Save; refresh: () => Promise<void> }
 
 /** One month, or the template, which has no payments and no balance. */
-export function BudgetView({ budget, saving, save, refresh }: Props) {
+export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
   const template = budget.key === 'template'
   const [balanceDraft, setBalanceDraft] = useDraft<string>(`balance:${budget.key}`)
   const savedBalance = budget.balance == null ? '' : formatAmount(budget.balance)
@@ -47,9 +47,27 @@ export function BudgetView({ budget, saving, save, refresh }: Props) {
     />
   )
 
+  const outdatedNote = outdated && (
+    <button type="button" className="underline" onClick={() => void refresh().catch(() => {})}>
+      Možná není aktuální, načíst znovu
+    </button>
+  )
+
+  let balanceNote: ReactNode
+  if (balanceDraft !== undefined && balanceDraft !== savedBalance) balanceNote = 'Nový zůstatek zatím není uložený.'
+  else if (balanceOld) {
+    balanceNote = (
+      <button type="button" className="underline" onClick={() => balanceInput.current?.focus()}>
+        Upravte i zůstatek na účtu
+      </button>
+    )
+  }
+
   return (
     <div data-unsaved={saving || undefined}>
-      {!template && (
+      {template ? (
+        <p role="status">{outdatedNote}</p>
+      ) : (
         <div className="sticky top-0 z-10 -mx-4 mt-2 border-b border-neutral-200 bg-white px-4 pt-3 pb-1">
           <div className="flex justify-between gap-2">
             <span aria-hidden="true">Po zaplacení zbude</span>
@@ -67,13 +85,7 @@ export function BudgetView({ budget, saving, save, refresh }: Props) {
           </p>
           {/* Always takes its room, so that the list does not move under a finger. */}
           <p role="status" className="min-h-8 text-sm leading-8">
-            {balanceDraft !== undefined && balanceDraft !== savedBalance ? (
-              'Nový zůstatek zatím není uložený.'
-            ) : balanceOld ? (
-              <button type="button" className="underline" onClick={() => balanceInput.current?.focus()}>
-                Upravte i zůstatek na účtu
-              </button>
-            ) : null}
+            {outdatedNote || balanceNote}
           </p>
         </div>
       )}
