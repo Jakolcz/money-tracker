@@ -23,6 +23,9 @@ Every push to `main` that touches the backend publishes a tested native image to
 
 ## Notes
 
+- Since this plan was written, the backend got a scheduler, two REST clients and many more records. So the first native
+  build has to prove more than the start: both rates arrive, and one budget, one portfolio line with a purchase, one
+  snapshot and one goal can be saved and read. Missing reflection or resources show up only there.
 - No version numbers or release commits. The commit hash identifies a build.
 - The image contains only compiled code from this public repo. All configuration comes from the environment.
 - qvak's release workflow is the working example for the native build and push steps.

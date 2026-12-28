@@ -61,7 +61,10 @@ Dev database: `docker compose -f infra/compose.dev.yml up -d` (port 5433; qvak u
   test with a second user.
 - **Money is `BigDecimal` / `numeric`**, never `double`. Round only when storing CZK (2 places, `HALF_UP`).
 - **Calculations** are pure functions on records with plain unit tests, no `@QuarkusTest`.
-- **"Today"** is `LocalDate.now(ZoneId.of("Europe/Prague"))`.
+- **"Today"** is Prague time from the injected `Clock`: `LocalDate.now(clock.withZone(ZoneId.of("Europe/Prague")))`.
+  Tests set it with `QuarkusMock.installMockForType`. The browser uses the day the API returns, not its own clock.
+- **Dates in a path** are a `String`, parsed and checked for the years 1 to 9999. Bound as a `LocalDate`, a malformed one
+  gives a 404, and extreme ones a 500 from Postgres.
 - **DTOs are records.** Put `@NotNull` on response fields that are always present, otherwise the
   generated TypeScript types make every field optional.
 - **Answers with 201** need `@ResponseStatus(201)`, `@APIResponseSchema(value = …, responseCode = "201")` and
@@ -102,6 +105,10 @@ Quarkus 4 differences that catch out older knowledge:
 - **Amounts are typed without a sign**; the budget has a Výdaj / Příjem choice. A minus is too easy to lose on a phone.
 - **Saving an edit** sends the changed fields on top of the freshest copy, one call at a time (`src/api/queue.ts`,
   `src/editing/useSaved.ts`), so that an old tab does not undo changes made on another device. Do not store typed text in the browser.
+- **A snapshot stores only what the user has seen**, because nobody can recreate it later. If the portfolio changed
+  between showing and saving, store nothing and ask again (`src/portfolio`, `src/history`).
+- **Recharts** is imported only in `src/history/HistoryChart.tsx`, and that file only through `LazyChart`, so that the other
+  screens do not load it.
 - **Component tests** start with `// @vitest-environment happy-dom` and use a stub API, as in `src/budget`
   and `src/portfolio`.
 - Tailwind utilities, no custom stylesheets beyond the theme. Must work on a phone.

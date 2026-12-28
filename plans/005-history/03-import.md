@@ -24,6 +24,7 @@ One purchase row has a typo in its year (2034 instead of 2024). The script corre
    ```python
    """Usage: python import.py penize.xlsx <clerk-user-id> <eur-line-id> > import.sql"""
    import sys
+   from datetime import datetime
    from decimal import Decimal
    from uuid import UUID
 
@@ -43,6 +44,7 @@ One purchase row has a typo in its year (2034 instead of 2024). The script corre
 
    print("begin;")
    for date, total in rows("Vývoj", 2):
+       assert date <= datetime.now(), f"Vývoj has a date in the future: {date:%Y-%m-%d}"
        print(f"insert into snapshot (owner_id, date, total_czk) values ('{owner}', '{date:%Y-%m-%d}', {total:.2f});")
    for date, czk, rate in rows("EUR", 3):
        if date.year == 2034:
@@ -63,5 +65,8 @@ One purchase row has a typo in its year (2034 instead of 2024). The script corre
 
 ## Notes
 
+- The percentages in the spreadsheet are wrong from August 2025 on, so compare the totals and the differences.
+- Imported snapshots have no totals per type. A date in the future would count as the latest snapshot, so the script
+  refuses it.
 - Everything is one transaction, so an error leaves nothing behind. Running it twice fails on the first
   snapshot that already exists.
