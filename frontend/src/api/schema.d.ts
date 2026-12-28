@@ -262,7 +262,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["BudgetResponse"];
+                    };
                 };
                 /** @description Not Authorized */
                 401: {
@@ -316,7 +318,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["BudgetResponse"];
+                    };
                 };
                 /** @description Bad Request */
                 400: {

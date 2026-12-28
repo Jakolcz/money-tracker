@@ -11,6 +11,9 @@ import java.util.UUID;
 /**
  * Both inserts are {@code on conflict do nothing}: of two requests at the same time, the second one waits for the first
  * and then finds the row, instead of failing on the unique constraint.
+ *
+ * <p>Whoever changes a budget or its lines locks the budget first. The lines are loaded by a later query, so they
+ * contain what the previous change saved.
  */
 @ApplicationScoped
 class BudgetRepository implements PanacheRepositoryBase<Budget, UUID> {
@@ -19,39 +22,38 @@ class BudgetRepository implements PanacheRepositoryBase<Budget, UUID> {
         return list("ownerId = ?1 and month is not null order by month desc", ownerId);
     }
 
-    Optional<Budget> month(String ownerId, LocalDate month) {
-        return find("ownerId = ?1 and month = ?2", ownerId, month).firstResultOptional();
+    Optional<Budget> month(String ownerId, LocalDate month, LockModeType lock) {
+        return find("ownerId = ?1 and month = ?2", ownerId, month).withLock(lock).firstResultOptional();
     }
 
     /** Created empty on first use. */
-    Budget template(String ownerId) {
+    Budget template(String ownerId, LockModeType lock) {
         getEntityManager()
-                .createNativeQuery("insert into budget (owner_id) values (?1) on conflict do nothing")
+                .createNativeStatement("insert into budget (owner_id) values (?1) on conflict do nothing")
                 .setParameter(1, ownerId)
-                .executeUpdate();
-        return find("ownerId = ?1 and month is null", ownerId).singleResult();
+                .execute();
+        return find("ownerId = ?1 and month is null", ownerId).withLock(lock).singleResult();
     }
 
     /** False when the month already exists. */
     boolean createMonth(String ownerId, LocalDate month, short weeks) {
         return getEntityManager()
-                        .createNativeQuery("insert into budget (owner_id, month, weeks, weeks_left)"
+                        .createNativeStatement("insert into budget (owner_id, month, weeks, weeks_left)"
                                 + " values (?1, ?2, ?3, ?3) on conflict do nothing")
                         .setParameter(1, ownerId)
                         .setParameter(2, month)
                         .setParameter(3, weeks)
-                        .executeUpdate()
+                        .execute()
                 == 1;
     }
 
-    /** Locked, so that a change that waited for a deletion of the same line finds nothing instead of failing. */
-    Optional<BudgetItem> item(String ownerId, UUID id) {
-        return getEntityManager()
-                .createQuery("from BudgetItem where id = ?1 and budget.ownerId = ?2", BudgetItem.class)
-                .setParameter(1, id)
-                .setParameter(2, ownerId)
-                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-                .getResultStream()
-                .findFirst();
+    /** The line may be gone by the time its budget is locked. */
+    Optional<BudgetItem> itemForChange(String ownerId, UUID id) {
+        return find("ownerId = ?1 and id = (select i.budget.id from BudgetItem i where i.id = ?2)", ownerId, id)
+                .withLock(LockModeType.PESSIMISTIC_WRITE)
+                .firstResultOptional()
+                .flatMap(budget -> budget.getItems().stream()
+                        .filter(item -> item.getId().equals(id))
+                        .findFirst());
     }
 }

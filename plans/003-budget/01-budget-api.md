@@ -93,13 +93,21 @@ The screen (003-02) is built against this at the same time, so a change here nee
   line to it, and by creating a month. A new user can therefore start with a month, which is then empty.
 - Both inserts into `budget` use `on conflict do nothing`. The second of two parallel requests waits for the first
   and then finds the row, so nothing has to recover from a failed transaction.
-- Two parallel deletes of one line would end in a 500 from Hibernate, so a line is locked while it is changed. The
-  second delete answers 404.
+- Every change of a budget or its lines locks the budget row first, and loads the lines in a later query. Without
+  that, two parallel changes were both saved, but each answer showed the other line in its old state, two added
+  lines got the same position, and deleting one line twice ended in a 500. Now the second delete answers 404.
 - A missing `name`, `amount`, `weekly`, `paid`, `weeks` or `weeksLeft` is a 400, so that a forgotten `paid` does not
   untick a line. A missing `balance` or `note` counts as null.
+- JSON is read strictly in the whole API. By default Jackson stored `weeks: 6.99` as 6, and `"balance": ""` cleared
+  the balance. A fraction for a whole number, or text for a number or a boolean, is now a 400.
+- `@Digits` lets through exponents near the limit of `int`, such as `1e2147483647`, so amounts also have a minimum
+  and a maximum. The NUL character, which Postgres cannot store, is a 400.
+- Blank means that nothing can be seen, so non-breaking and zero-width spaces count as blank too.
 - The year `0000` is refused as a malformed key. Postgres has no year 0, and the month came back as `0001-01`.
 - In the OpenAPI file `balance`, `leftAfterPayments` and `note` of a budget are required and nullable: the answer
   always contains them, and the TypeScript type is `number | null` instead of an optional field.
-- `@ResponseStatus(201)` alone is not enough: the OpenAPI file would still say 200. `@APIResponseSchema` adds it.
+- `@ResponseStatus(201)` alone is not enough: the OpenAPI file would still say 200. `@APIResponseSchema` sets the
+  201, but the answer has no body there unless the class also has `@Produces`.
 - Hibernate's schema check wants `short` for a `smallint` column and refuses to start with `int`.
-- Each owner filter, the lock and both `on conflict` clauses were removed one at a time; the tests failed every time.
+- Each owner filter, both locks, both `on conflict` clauses and the order of lines were broken one at a time; the
+  tests failed every time.

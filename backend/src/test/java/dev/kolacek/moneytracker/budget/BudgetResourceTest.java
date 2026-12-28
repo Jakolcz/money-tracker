@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import dev.kolacek.moneytracker.TestTokens;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -18,10 +19,12 @@ import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -34,6 +37,8 @@ class BudgetResourceTest {
 
     private static final String RENT = item("Nájem", "-1000", false, false);
     private static final int PARALLEL = 8;
+    private static final List<Integer> ONE_TO_PARALLEL =
+            IntStream.rangeClosed(1, PARALLEL).boxed().toList();
 
     /** New users for every test, so no test sees the data of another one. */
     private final String owner = "user_" + UUID.randomUUID();
@@ -201,6 +206,18 @@ class BudgetResourceTest {
     }
 
     @Test
+    void ordersLinesByPositionAndAddsNewOnesAtTheEnd() {
+        for (String name : List.of("a", "b", "c")) {
+            addItem(owner, "template", item(name, "-1", false, false));
+        }
+        // Until lines can be reordered in the app, only this gives them another order than the one they were added in.
+        QuarkusTransaction.requiringNew()
+                .run(() -> lines("template").forEach(line -> line.setPosition(10 - line.getPosition())));
+        addItem(owner, "template", item("d", "-1", false, false));
+        get(owner, "template").body("items.name", contains("c", "b", "a", "d"));
+    }
+
+    @Test
     void acceptsTheLongestAllowedTexts() {
         String longest = "{\"name\":\"%s\",\"amount\":999999999999.99,\"weekly\":true,\"paid\":false,\"note\":\"%s\"}"
                 .formatted("n".repeat(100), "p".repeat(500));
@@ -234,7 +251,11 @@ class BudgetResourceTest {
                 "{\"weeks\":4,\"balance\":null}",
                 "{\"weeks\":4,\"weeksLeft\":4,\"balance\":0.001}",
                 "{\"weeks\":4,\"weeksLeft\":4,\"balance\":1000000000000}",
-                "{\"weeks\":4,\"weeksLeft\":4,\"balance\":\"abc\"}",
+                "{\"weeks\":4,\"weeksLeft\":4,\"balance\":1e2147483647}",
+                "{\"weeks\":4,\"weeksLeft\":4,\"balance\":\"\"}",
+                "{\"weeks\":4,\"weeksLeft\":4,\"balance\":\"5\"}",
+                "{\"weeks\":5.99,\"weeksLeft\":4,\"balance\":null}",
+                "{\"weeks\":4,\"weeksLeft\":-0.9,\"balance\":null}",
                 "null",
                 "{",
             })
@@ -253,6 +274,13 @@ class BudgetResourceTest {
             strings = {
                 "{\"name\":\" \",\"amount\":-1,\"weekly\":false,\"paid\":false,\"note\":null}",
                 "{\"amount\":-1,\"weekly\":false,\"paid\":false,\"note\":null}",
+                "{\"name\":\"a\\u0000b\",\"amount\":-1,\"weekly\":false,\"paid\":false,\"note\":null}",
+                "{\"name\":\"\\u00a0\\u200b\\ufeff\",\"amount\":-1,\"weekly\":false,\"paid\":false,\"note\":null}",
+                "{\"name\":\"Nájem\",\"amount\":-1,\"weekly\":false,\"paid\":false,\"note\":\"a\\u0000b\"}",
+                "{\"name\":\"Nájem\",\"amount\":1e2147483647,\"weekly\":false,\"paid\":false,\"note\":null}",
+                "{\"name\":\"Nájem\",\"amount\":-12e2147483646,\"weekly\":false,\"paid\":false,\"note\":null}",
+                "{\"name\":\"Nájem\",\"amount\":\"-1\",\"weekly\":false,\"paid\":false,\"note\":null}",
+                "{\"name\":\"Nájem\",\"amount\":-1,\"weekly\":false,\"paid\":\"\",\"note\":null}",
                 "{\"name\":\"Nájem\",\"amount\":-1.001,\"weekly\":false,\"paid\":false,\"note\":null}",
                 "{\"name\":\"Nájem\",\"amount\":-1000000000000,\"weekly\":false,\"paid\":false,\"note\":null}",
                 "{\"name\":\"Nájem\",\"weekly\":false,\"paid\":false,\"note\":null}",
@@ -342,7 +370,7 @@ class BudgetResourceTest {
     void firstUseInParallelLeavesOneTemplate() {
         assertEquals(
                 Collections.nCopies(PARALLEL, 200),
-                inParallel(() -> as(owner).get("/api/budgets/template").statusCode()));
+                inParallel(i -> as(owner).get("/api/budgets/template").statusCode()));
         assertEquals(1, budgets.count("ownerId", owner));
     }
 
@@ -353,7 +381,7 @@ class BudgetResourceTest {
                 .mapToObj(i -> i == 0 ? 201 : 409)
                 .toList();
         assertEquals(
-                expected, inParallel(() -> as(owner).post("/api/budgets/2027-01").statusCode()));
+                expected, inParallel(i -> as(owner).post("/api/budgets/2027-01").statusCode()));
         get(owner, "2027-01").body("items.name", contains("Nájem"));
     }
 
@@ -364,13 +392,45 @@ class BudgetResourceTest {
                 .mapToObj(i -> i == 0 ? 200 : 404)
                 .toList();
         assertEquals(
-                expected, inParallel(() -> as(owner).delete("/api/budget-items/" + id).statusCode()));
+                expected, inParallel(i -> as(owner).delete("/api/budget-items/" + id).statusCode()));
     }
 
-    /** Status codes, sorted. */
-    private static List<Integer> inParallel(Callable<Integer> request) {
+    /** Each answer has to contain everything that was saved before it, so no two answers are the same. */
+    @RepeatedTest(5)
+    void tickingLinesInParallelAnswersWithTheCurrentBudget() {
+        createMonth(owner, "2027-01");
+        List<String> ids = IntStream.range(0, PARALLEL)
+                .mapToObj(i -> addItem(owner, "2027-01", RENT))
+                .toList();
+        assertEquals(
+                ONE_TO_PARALLEL,
+                inParallel(i -> as(owner)
+                        .body(item("Nájem", "-1000", false, true))
+                        .put("/api/budget-items/" + ids.get(i))
+                        .path("items.count { it.paid }")));
+    }
+
+    @RepeatedTest(5)
+    void addingLinesInParallelKeepsThemInOrder() {
+        get(owner, "template").statusCode(200);
+        assertEquals(
+                ONE_TO_PARALLEL,
+                inParallel(i -> as(owner)
+                        .body(RENT)
+                        .post("/api/budgets/template/items")
+                        .path("items.size()")));
+        List<Integer> positions = QuarkusTransaction.requiringNew()
+                .call(() -> lines("template").stream().map(BudgetItem::getPosition).toList());
+        assertEquals(PARALLEL, Set.copyOf(positions).size(), () -> "positions " + positions);
+    }
+
+    /** Runs the request {@link #PARALLEL} times with the numbers from 0, and returns the results sorted. */
+    private static List<Integer> inParallel(IntFunction<Integer> request) {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            return executor.invokeAll(Collections.nCopies(PARALLEL, request)).stream()
+            List<Callable<Integer>> requests = IntStream.range(0, PARALLEL)
+                    .mapToObj(i -> (Callable<Integer>) () -> request.apply(i))
+                    .toList();
+            return executor.invokeAll(requests).stream()
                     .map(Future::resultNow)
                     .sorted()
                     .toList();
@@ -384,6 +444,13 @@ class BudgetResourceTest {
         as(owner).body(body).post("/api/budgets/template/items").then().statusCode(400);
         as(owner).body(body).put("/api/budget-items/" + id).then().statusCode(400);
         as(owner).delete("/api/budget-items/" + id).then().statusCode(200).body("items", empty());
+    }
+
+    /** Straight from the database; needs a transaction. */
+    private List<BudgetItem> lines(String key) {
+        return budgets.find("ownerId = ?1 and month is not distinct from ?2", owner, BudgetKey.toMonth(key))
+                .singleResult()
+                .getItems();
     }
 
     private String rawBalance() {

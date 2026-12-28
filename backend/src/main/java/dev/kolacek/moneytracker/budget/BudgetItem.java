@@ -34,6 +34,6 @@ class BudgetItem {
         amount = request.amount();
         weekly = request.weekly();
         paid = request.paid();
-        note = request.note() == null || request.note().isBlank() ? null : request.note();
+        note = request.note() == null || request.note().matches(BudgetItemRequest.BLANK) ? null : request.note();
     }
 }

@@ -3,6 +3,7 @@ package dev.kolacek.moneytracker.budget;
 import io.quarkus.security.Authenticated;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.inject.Inject;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -15,6 +16,8 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.time.LocalDate;
 import java.util.List;
@@ -24,6 +27,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
 import org.jboss.resteasy.reactive.ResponseStatus;
 
 @Path("/api")
+@Produces(MediaType.APPLICATION_JSON)
 @Authenticated
 @RunOnVirtualThread
 @Transactional
@@ -46,7 +50,7 @@ class BudgetResource {
     @GET
     @Path("/budgets/{key}")
     public BudgetResponse get(@Pattern(regexp = BudgetKey.ANY) String key) {
-        return BudgetResponse.of(find(key));
+        return BudgetResponse.of(find(key, LockModeType.NONE));
     }
 
     @POST
@@ -56,11 +60,11 @@ class BudgetResource {
     public BudgetResponse createMonth(@Pattern(regexp = BudgetKey.MONTH) String key) {
         String ownerId = jwt.getSubject();
         LocalDate month = BudgetKey.toMonth(key);
-        Budget template = budgets.template(ownerId);
+        Budget template = budgets.template(ownerId, LockModeType.NONE);
         if (!budgets.createMonth(ownerId, month, template.getWeeks())) {
             throw new ClientErrorException(Response.Status.CONFLICT);
         }
-        Budget budget = find(key);
+        Budget budget = find(key, LockModeType.NONE);
         for (BudgetItem item : template.getItems()) {
             budget.addItem(new BudgetItemRequest(
                     item.getName(), item.getAmount(), item.isWeekly(), false, item.getNote()));
@@ -71,7 +75,7 @@ class BudgetResource {
     @PUT
     @Path("/budgets/{key}")
     public BudgetResponse update(@Pattern(regexp = BudgetKey.ANY) String key, @NotNull @Valid BudgetRequest request) {
-        Budget budget = find(key);
+        Budget budget = find(key, LockModeType.PESSIMISTIC_WRITE);
         require(request.weeksLeft() <= request.weeks());
         if (budget.isTemplate()) {
             require(request.weeksLeft().equals(request.weeks()) && request.balance() == null);
@@ -88,7 +92,7 @@ class BudgetResource {
     @APIResponseSchema(value = BudgetResponse.class, responseCode = "201")
     public BudgetResponse addItem(
             @Pattern(regexp = BudgetKey.ANY) String key, @NotNull @Valid BudgetItemRequest request) {
-        Budget budget = find(key);
+        Budget budget = find(key, LockModeType.PESSIMISTIC_WRITE);
         require(!budget.isTemplate() || !request.paid());
         budget.addItem(request);
         return saved(budget);
@@ -112,15 +116,15 @@ class BudgetResource {
         return saved(budget);
     }
 
-    private Budget find(String key) {
+    private Budget find(String key, LockModeType lock) {
         LocalDate month = BudgetKey.toMonth(key);
         return month == null
-                ? budgets.template(jwt.getSubject())
-                : budgets.month(jwt.getSubject(), month).orElseThrow(NotFoundException::new);
+                ? budgets.template(jwt.getSubject(), lock)
+                : budgets.month(jwt.getSubject(), month, lock).orElseThrow(NotFoundException::new);
     }
 
     private BudgetItem findItem(UUID id) {
-        return budgets.item(jwt.getSubject(), id).orElseThrow(NotFoundException::new);
+        return budgets.itemForChange(jwt.getSubject(), id).orElseThrow(NotFoundException::new);
     }
 
     /** New lines get their id when they are written. */
