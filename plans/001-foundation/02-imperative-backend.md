@@ -1,6 +1,6 @@
 # 001-02 Imperative backend
 
-- **Status:** Planned
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -16,7 +16,7 @@ Postgres 19 is newer than the last version it was verified with; that is expecte
 
 ## Steps
 
-1. [ ] Replace the dependencies in `pom.xml`
+1. [x] Replace the dependencies in `pom.xml`
    - out: every `*reactive*` one, `quarkus-rest-qute`, `quarkus-liquibase`, `quarkus-elytron-security-common`,
      `quarkus-security`, `quarkus-jacoco`, MapStruct with both of its processor paths
    - in: `quarkus-rest-jackson`, `quarkus-hibernate-orm-panache`, `quarkus-flyway`,
@@ -24,9 +24,9 @@ Postgres 19 is newer than the last version it was verified with; that is expecte
      `quarkus-config-yaml`
 
    → verify: `./mvnw dependency:tree` lists no reactive Hibernate or Liquibase
-2. [ ] Delete the prototype: entities, repositories, services, mapper, resources, templates, styles and
+2. [x] Delete the prototype: entities, repositories, services, mapper, resources, templates, styles and
    Liquibase files → verify: only new code is left under `src/main`
-3. [ ] Replace `application.properties` with `application.yaml`:
+3. [x] Replace `application.properties` with `application.yaml`:
 
    ```yaml
    quarkus:
@@ -61,6 +61,15 @@ Postgres 19 is newer than the last version it was verified with; that is expecte
    ```
 
    Leave the test datasource unset so that Dev Services start a throwaway database.
-4. [ ] Add `db/migration/V1__budget.sql` from [003-01](../003-budget/01-budget-api.md), so that the first
+4. [x] Add `db/migration/V1__budget.sql` from [003-01](../003-budget/01-budget-api.md), so that the first
    deployment already proves migrations work → verify: `quarkus:dev` logs one applied migration
-5. [ ] Add one `@QuarkusTest` that starts the app → verify: `./mvnw test` passes
+5. [x] Add one `@QuarkusTest` that starts the app → verify: `./mvnw test` passes
+
+## Notes
+
+- `quarkus-rest` is gone from the list too: `quarkus-rest-jackson` brings it.
+- Quarkus REST itself is built on Mutiny, so `dependency:tree` still shows `io.smallrye.reactive` and
+  `resteasy-reactive` artifacts. That is expected; only reactive Hibernate, its database client and Liquibase
+  had to go.
+- Until 003-01 adds the first entity, Hibernate has nothing to validate. The test checks that Flyway
+  applied every migration.

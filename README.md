@@ -3,9 +3,7 @@
 A web app that replaces a personal finance spreadsheet: monthly budget, portfolio and wealth history.
 Several people can use it, and each sees only their own data.
 
-**Status:** being rebuilt. The code in `backend/` is still a 2025 prototype that must not be deployed;
-[plan 001](plans/001-foundation/MASTER-PLAN.md) replaces it. The prototype does not use the development
-database below yet; that comes with [001-02](plans/001-foundation/02-imperative-backend.md).
+**Status:** being built, not deployed yet. The [plans](plans/INDEX.md) show what is done.
 
 ## Run it
 

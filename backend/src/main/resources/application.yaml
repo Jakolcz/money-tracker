@@ -1,0 +1,32 @@
+quarkus:
+  datasource:
+    db-kind: postgresql
+    db-version: "19"
+    devservices:
+      image-name: postgres:19-alpine
+  hibernate-orm:
+    physical-naming-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl
+    schema-management:
+      strategy: validate
+  flyway:
+    migrate-at-start: true
+  smallrye-openapi:
+    store-schema-directory: target/openapi
+
+# The test datasource stays unset, so that Dev Services start a throwaway database.
+"%dev":
+  quarkus:
+    datasource:
+      username: moneytracker
+      password: moneytracker
+      jdbc:
+        url: jdbc:postgresql://localhost:5433/moneytracker
+
+"%prod":
+  quarkus:
+    datasource:
+      username: ${DB_USERNAME}
+      password: ${DB_PASSWORD}
+      jdbc:
+        url: ${DB_URL}
+        max-size: 5
