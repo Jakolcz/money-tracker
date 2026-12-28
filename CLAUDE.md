@@ -48,7 +48,8 @@ Dev database: `docker compose -f infra/compose.dev.yml up -d` (port 5433; qvak u
 ## Backend rules
 
 - **Blocking code on virtual threads.** Put `@RunOnVirtualThread` and `@Authenticated` on every resource
-  class. No `Uni`, `Multi` or reactive extensions. `application.yaml` also requires a token for all of
+  class. No `Uni`, `Multi` or reactive extensions, except to limit the time of a whole call to another service, as
+  in `RateRefresh`; a read timeout ends with the first byte. `application.yaml` also requires a token for all of
   `/api/*`, as a safety net for a forgotten annotation.
 - **Packages by feature**: `budget`, `portfolio`, `rate`, `history` under `dev.kolacek.moneytracker`.
   Everything is package-private unless another feature needs it. The exception is **endpoint methods, which
@@ -67,8 +68,12 @@ Dev database: `docker compose -f infra/compose.dev.yml up -d` (port 5433; qvak u
   `@Produces(APPLICATION_JSON)` on the class. Without all three the generated types are wrong.
 - **After changing the API**, regenerate and commit `frontend/src/api/schema.d.ts` in the same pull request.
 - **Changes to a parent with children** lock the parent row first and load the children in a later query, as in
-  `BudgetRepository`. Otherwise parallel changes answer with outdated data.
-- **Tests with two users** send real signed tokens from `TestTokens.forUser(…)`.
+  `BudgetRepository`. Without a parent row, lock the owner as `PortfolioRepository.lock` does. Otherwise parallel
+  changes answer with outdated data.
+- **Typed texts** follow the rules in `UserText`. Amounts need `@DecimalMin` and `@DecimalMax` next to `@Digits`,
+  which lets absurd exponents through.
+- **Tests with two users** send real signed tokens from `TestTokens`; `Parallel` runs requests at the same time.
+  Tests never call the internet: `FakeSources` plays the rate sources.
 - **Entities**: Lombok `@Getter`/`@Setter` only, never `@Data`. Id is
   `@Id @UuidGenerator(style = UuidGenerator.Style.VERSION_7) UUID id`.
   A `smallint` column needs `short`.
@@ -92,10 +97,13 @@ Quarkus 4 differences that catch out older knowledge:
   `Intl.NumberFormat('cs-CZ')`.
 - **API types are generated** into `src/api/schema.d.ts`, which is committed. After changing the API, run
   `generate-api` and commit the result; CI fails if it is stale.
-- **Amounts are typed without a sign**, with a Výdaj / Příjem choice. A minus is too easy to lose on a phone.
-- **Saving an edit** sends the changed fields on top of the freshest copy, one call at a time (`src/budget/api.ts`),
-  so that an old tab does not undo changes made on another device. Do not store typed text in the browser.
-- **Component tests** start with `// @vitest-environment happy-dom` and use a stub API, as in `src/budget`.
+- **New screens reuse `src/editing`**, and their tests `src/testScreen.tsx`. Look there before writing a form, an
+  amount field or an error text. Numbers are read and shown by `src/amount.ts` only.
+- **Amounts are typed without a sign**; the budget has a Výdaj / Příjem choice. A minus is too easy to lose on a phone.
+- **Saving an edit** sends the changed fields on top of the freshest copy, one call at a time (`src/api/queue.ts`,
+  `src/editing/useSaved.ts`), so that an old tab does not undo changes made on another device. Do not store typed text in the browser.
+- **Component tests** start with `// @vitest-environment happy-dom` and use a stub API, as in `src/budget`
+  and `src/portfolio`.
 - Tailwind utilities, no custom stylesheets beyond the theme. Must work on a phone.
 - Keep TypeScript on 5.x: `openapi-typescript` does not support newer versions.
 - Use `@clerk/react`; `@clerk/clerk-react` is deprecated.
