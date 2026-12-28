@@ -1,0 +1,33 @@
+# Plan index
+
+Each numbered folder holds a `MASTER-PLAN.md` and its sub-plans. How plans work: [CLAUDE.md](../CLAUDE.md#plans).
+Ideas nobody has started: [BACKLOG.md](BACKLOG.md).
+
+Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in sync with the plan file.
+
+| Plan | Status | Needs | Updated |
+| --- | --- | --- | --- |
+| **[001 Foundation](001-foundation/MASTER-PLAN.md)** | Planned | | 2026-12-28 |
+| [001-01 Repo layout and cleanup](001-foundation/01-repo-layout.md) | Planned | | 2026-12-28 |
+| [001-02 Imperative backend](001-foundation/02-imperative-backend.md) | Planned | 001-01 | 2026-12-28 |
+| [001-03 Sign-in on the backend](001-foundation/03-backend-auth.md) | Planned | 001-02 | 2026-12-28 |
+| [001-04 Frontend shell](001-foundation/04-frontend-shell.md) | Planned | 001-03 | 2026-12-28 |
+| **[002 Deployment](002-deployment/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
+| [002-01 Native image build](002-deployment/01-native-image.md) | Planned | 001-03 | 2026-12-28 |
+| [002-02 Server stack and tunnel](002-deployment/02-server-stack.md) | Planned | 002-01 | 2026-12-28 |
+| [002-03 Production sign-in and frontend](002-deployment/03-frontend-and-clerk.md) | Planned | 001-04, 002-02 | 2026-12-28 |
+| [002-04 Backups](002-deployment/04-backups.md) | Planned | 002-02 | 2026-12-28 |
+| **[003 Budget](003-budget/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
+| [003-01 Budget API](003-budget/01-budget-api.md) | Planned | 001-03 | 2026-12-28 |
+| [003-02 Budget screen](003-budget/02-budget-screen.md) | Planned | 001-04, 003-01 | 2026-12-28 |
+| **[004 Portfolio](004-portfolio/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
+| [004-01 Exchange rates](004-portfolio/01-rates.md) | Planned | 001-02 | 2026-12-28 |
+| [004-02 Portfolio API](004-portfolio/02-portfolio-api.md) | Planned | 001-03, 004-01 | 2026-12-28 |
+| [004-03 Portfolio screen](004-portfolio/03-portfolio-screen.md) | Planned | 001-04, 004-02 | 2026-12-28 |
+| **[005 History and goal](005-history/MASTER-PLAN.md)** | Planned | 004 | 2026-12-28 |
+| [005-01 History API](005-history/01-history-api.md) | Planned | 004-02 | 2026-12-28 |
+| [005-02 History screen](005-history/02-history-screen.md) | Planned | 004-03, 005-01 | 2026-12-28 |
+| [005-03 Import from the spreadsheet](005-history/03-import.md) | Planned | 002-04, 005-01 | 2026-12-28 |
+
+Deployment comes second on purpose: memory limits, the tunnel and production sign-in are the
+unknowns, and they are cheapest to sort out while the app is still empty. 003 and 004 can swap places.

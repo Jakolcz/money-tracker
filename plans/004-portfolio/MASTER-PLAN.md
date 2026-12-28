@@ -1,0 +1,25 @@
+# 004 Portfolio — master plan
+
+- **Status:** Planned
+- **Created:** 2026-12-28
+- **Updated:** 2026-12-28
+
+## Goal
+
+The Portfolio and EUR tabs are no longer needed: all lines are in one list, EUR and BTC convert themselves, and
+totals per type and overall are right.
+
+## Scope
+
+In: portfolio lines, automatic EUR and BTC rates, purchase log, composition chart.
+Out: individual stocks with live prices, selling, taxes, other currencies.
+
+## Sub-plans, in order
+
+1. [Exchange rates](01-rates.md)
+2. [Portfolio API](02-portfolio-api.md)
+3. [Portfolio screen](03-portfolio-screen.md)
+
+## Done when
+
+The same lines entered in the spreadsheet and the app give the same total when both use the same rates.

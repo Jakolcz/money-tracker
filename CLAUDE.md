@@ -1,0 +1,114 @@
+# CLAUDE.md — money-tracker
+
+A web app that replaces a personal finance spreadsheet: monthly budget, portfolio, wealth history.
+Several users, each with private data. Cost must stay at zero beyond the existing Hetzner box.
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before any non-trivial change. It holds the
+decisions, data model, calculation rules and API.
+
+## This repo is public
+
+Never commit real amounts, names of the owner's accounts or brokers, the spreadsheet link, IP addresses,
+or secrets. This covers tests, seed data, docs, plans, commit messages and screenshots. Use invented
+round numbers. Files with real data go in `private/`, which is git-ignored.
+
+## Current state
+
+`src/` is a 2025 prototype (reactive, Qute pages, Liquibase, own passwords). **Do not extend it**;
+[plan 001](plans/001-foundation/MASTER-PLAN.md) replaces it. Its registration form lets anyone pick the
+ADMIN role, so never deploy it. Delete this section when plan 001 is done.
+
+## Layout (after plan 001)
+
+    backend/    Quarkus REST API
+    frontend/   React app (Vite), static files on Cloudflare
+    infra/      Compose files (dev database, production stack), backup script
+    docs/       Architecture and runbooks
+    plans/      Plans, used instead of a ticket system
+
+`../qvak.cz` is a private sibling project with the same stack and working examples of the Clerk setup,
+the native image workflow and API type generation. Copy patterns from it, but no private details, and
+mind the differences listed below.
+
+## Commands
+
+Backend (in `backend/`; the repo root until plan 001-01 is done). Needs JDK 25 in `JAVA_HOME`; the
+`java` on `PATH` may be older. Tests need Docker running.
+
+    ./mvnw quarkus:dev                  # API on :8080
+    ./mvnw test                         # all tests
+    ./mvnw test -Dtest=BudgetTest       # one class
+    ./mvnw package -Dnative -Dquarkus.native.container-build=true
+
+Frontend (in `frontend/`, after plan 001-04):
+
+    npm run dev                         # app on :5173
+    npm run generate-api                # TypeScript types from the backend's OpenAPI file
+    npm run build                       # type check + build
+    npm test
+
+Dev database: `docker compose -f infra/compose.dev.yml up -d` (port 5433; qvak uses 5432).
+
+## Backend rules
+
+- **Blocking code on virtual threads.** Put `@RunOnVirtualThread` and `@Authenticated` on every resource
+  class. No `Uni`, `Multi` or reactive extensions.
+- **Packages by feature**: `budget`, `portfolio`, `rate`, `history` under `dev.kolacek.moneytracker`.
+  Everything is package-private unless another feature needs it.
+- **Few layers**: resource → repository. Add a service class only when there is logic to hold. No
+  interface with a single implementation. Unlike qvak: no `ui`/`domain`/`infrastructure`, no MapStruct.
+- **Ownership**: the owner is `jwt.getSubject()`. Every repository method that touches user data takes
+  `ownerId` and filters by it. Never load by id alone. A foreign id gives 404. Every resource needs a
+  test with a second user.
+- **Money is `BigDecimal` / `numeric`**, never `double`. Round only when storing CZK (2 places, `HALF_UP`).
+- **Calculations** are pure functions on records with plain unit tests, no `@QuarkusTest`.
+- **"Today"** is `LocalDate.now(ZoneId.of("Europe/Prague"))`.
+- **DTOs are records.** Put `@NotNull` on response fields that are always present, otherwise the
+  generated TypeScript types make every field optional.
+- **Entities**: Lombok `@Getter`/`@Setter` only, never `@Data`. Id is
+  `@Id @UuidGenerator(style = UuidGenerator.Style.VERSION_7) UUID id`.
+- **Flyway owns the schema** (`db/migration/VN__name.sql`); Hibernate only validates. Never edit a
+  merged migration.
+- **Postgres 19** in development, tests and production (qvak is on 18). Flyway's warning that 19 is newer
+  than its verified version is expected.
+
+Quarkus 4 differences that catch out older knowledge:
+
+- Jackson 3: `tools.jackson.databind`, not `com.fasterxml.jackson.databind`. Annotations keep the old package.
+- Hibernate 8 does not turn `ownerId` into `owner_id` by itself. `application.yaml` must set
+  `physical-naming-strategy` to `org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl`.
+- The test dependency is `quarkus-junit`, not `quarkus-junit5`.
+- When unsure, check the [4.0 migration guide](https://github.com/quarkusio/quarkus/wiki/Migration-Guide-4.0).
+
+## Frontend rules
+
+- **UI texts are Czech**, written directly in components. Code, comments and docs are English.
+- **Never compute money in the browser.** Show what the API returns, formatted with
+  `Intl.NumberFormat('cs-CZ')`.
+- **API types are generated** into `src/api/schema.d.ts`, which is committed. After changing the API, run
+  `generate-api` and commit the result; CI fails if it is stale.
+- Tailwind utilities, no custom stylesheets beyond the theme. Must work on a phone.
+- Keep TypeScript on 5.x: `openapi-typescript` does not support newer versions.
+- Use `@clerk/react`; `@clerk/clerk-react` is deprecated.
+
+## Plans
+
+Non-trivial work gets a plan. The index is [plans/INDEX.md](plans/INDEX.md).
+
+- `plans/NNN-slug/MASTER-PLAN.md` holds the goal, scope and order of sub-plans.
+- `plans/NNN-slug/NN-slug.md` are the sub-plans: one reviewable change each, with steps and checks.
+- Status is `Planned`, `In Progress`, `Blocked`, `Done` or `Cancelled`. It lives in the plan file **and**
+  in the index; update both in the same commit. A master plan is Done when all its sub-plans are.
+- Tick steps as they are verified. Write down anything that turned out different from the plan.
+- Ideas nobody has started go to [plans/BACKLOG.md](plans/BACKLOG.md), not into a plan.
+
+## Shipping
+
+The frontend deploys itself on every push to `main`; the backend is deployed by hand. When a change
+needs both, **deploy the backend first**, then push the frontend.
+
+## Keeping this file useful
+
+Update it in the same change when a rule, command or gotcha changes. Keep it short: rules here,
+reasoning in the architecture doc, progress in plans. Split into `backend/CLAUDE.md` and
+`frontend/CLAUDE.md` only when one of those sections outgrows a screen.
