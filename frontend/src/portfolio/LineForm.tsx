@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { type Ref, useId } from 'react'
 import { type Currency, formatQuantity, parseUnsigned, unitOf } from '../amount.ts'
 import { AmountField } from '../editing/AmountField.tsx'
 import { EditForm } from '../editing/EditForm.tsx'
@@ -11,14 +11,17 @@ import { typeNames } from './names.ts'
 type Fields = { type?: LineType; name: string; currency: Currency; amount: string; note: string }
 
 type Props = {
+  ref?: Ref<HTMLFormElement>
   /** Missing for a new line. */
   line?: Line
+  /** False when a new form opens while the user is typing somewhere else. */
+  autoFocus?: boolean
   onSave: (line: LineRequest) => Promise<void>
   onDelete?: () => Promise<void>
   onClose: () => void
 }
 
-export function LineForm({ line, onSave, onDelete, onClose }: Props) {
+export function LineForm({ ref, line, autoFocus = true, onSave, onDelete, onClose }: Props) {
   const id = useId()
   const state = useEditForm<Fields>({
     type: line?.type,
@@ -31,6 +34,10 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
   const bought = line?.purchases.length ?? 0
   // Purchases may have been added on another device after a currency was chosen here.
   const currency = line && bought > 0 ? line.currency : fields.currency
+
+  let hint: string | undefined
+  if (bought > 0) hint = 'Nákupy se k němu přičtou samy. Když mimo ně nic nemáte, napište 0.'
+  else if (currency !== 'CZK') hint = 'Bez nákupů, ty se zapisují zvlášť a k částce se přičtou. Může být i 0.'
 
   function send(form: HTMLFormElement) {
     const { type } = fields
@@ -48,6 +55,7 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
 
   return (
     <EditForm
+      ref={ref}
       label={line ? `Upravit řádek ${line.name}` : 'Nový řádek'}
       state={state}
       closeQuestion={line ? undefined : 'Opravdu zahodit rozepsaný řádek?'}
@@ -61,7 +69,7 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
         <select
           id={`${id}-type`}
           name="type"
-          autoFocus
+          autoFocus={autoFocus}
           value={fields.type ?? ''}
           onChange={(event) => change({ type: event.target.value as LineType })}
           aria-invalid={errors.type ? true : undefined}
@@ -109,11 +117,11 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
         )}
       </div>
       <AmountField
-        label={`Částka (${unitOf[currency]})`}
+        label={`${bought > 0 ? 'Množství mimo nákupy' : 'Částka'} (${unitOf[currency]})`}
         readOnly={saving}
         value={fields.amount}
         onChange={(amount) => change({ amount })}
-        hint={currency === 'CZK' ? undefined : 'Bez nákupů, ty se zapisují zvlášť a k částce se přičtou. Může být i 0.'}
+        hint={hint}
         error={errors.amount}
       />
       <TextField

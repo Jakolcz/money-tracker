@@ -2,6 +2,7 @@ import { type ReactNode, useRef, useState } from 'react'
 import { formatAmount, formatCzk } from '../amount.ts'
 import { AddNew } from '../editing/AddNew.tsx'
 import { ErrorNote } from '../editing/ErrorNote.tsx'
+import { mayMoveFocus } from '../editing/focus.ts'
 import { OutdatedNote } from '../editing/OutdatedNote.tsx'
 import { TotalBar } from '../editing/TotalBar.tsx'
 import { useLeaveQuestion } from '../editing/unsaved.ts'
@@ -122,7 +123,7 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
                 // The row may be going away with the whole page.
                 if (!heading.current) return
                 setGone(line.name)
-                heading.current.focus()
+                if (mayMoveFocus(document.getElementById(line.id))) heading.current.focus()
                 refresh().catch(() => {})
               }}
             />
@@ -135,8 +136,8 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
           what="řádek"
           add={(line: LineRequest) => save(({ key }) => addLine(key, line))}
           refresh={refresh}
-          form={({ onSave, onClose }) => (
-            <LineForm onSave={(fields) => onSave({ ...fields, paid: false })} onClose={onClose} />
+          form={({ onSave, ...props }) => (
+            <LineForm {...props} onSave={(fields) => onSave({ ...fields, paid: false })} />
           )}
         />
       </div>

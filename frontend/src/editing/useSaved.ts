@@ -79,7 +79,8 @@ export function useSaved<T>(path: string) {
         try {
           show(await request(latest.current!))
         } catch (error) {
-          if (!isRefused(error)) stale.current = true
+          // A conflict means that the server has something else than this page.
+          if (!isRefused(error) || (error as ApiError).status === 409) stale.current = true
           throw error
         }
       })

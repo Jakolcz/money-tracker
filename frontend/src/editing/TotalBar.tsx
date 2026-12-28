@@ -6,12 +6,14 @@ type Props = {
   saving: boolean
   /** Why the total may not be right yet. */
   note?: ReactNode
+  /** Longer messages that must be seen wherever the list is scrolled to. */
+  children?: ReactNode
   /** With a ref, the total can take the focus. */
   ref?: Ref<HTMLParagraphElement>
 }
 
 /** The number a screen is about. Stays on top while the lines below it are edited. */
-export function TotalBar({ label, value, saving, note, ref }: Props) {
+export function TotalBar({ label, value, saving, note, children, ref }: Props) {
   return (
     <div className="sticky top-0 z-10 -mx-4 mt-2 border-b border-neutral-200 bg-white px-4 pt-3 pb-1">
       <div className="flex justify-between gap-2">
@@ -32,6 +34,7 @@ export function TotalBar({ label, value, saving, note, ref }: Props) {
       <p role="status" className="min-h-8 text-sm leading-8">
         {note}
       </p>
+      {children}
     </div>
   )
 }

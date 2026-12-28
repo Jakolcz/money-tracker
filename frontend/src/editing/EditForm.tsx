@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { Button } from '../Button.tsx'
 import { ErrorNote } from './ErrorNote.tsx'
 
 type Props = {
+  ref?: Ref<HTMLFormElement>
   label: string
   /** From `useEditForm`. */
   state: { unsaved: boolean; saving: boolean; errors: { save?: string }; run: (action: () => Promise<void>) => Promise<void> }
@@ -16,11 +17,13 @@ type Props = {
 }
 
 /** The frame of every form: what was typed, the error of the last save, and the buttons. */
-export function EditForm({ label, state, closeQuestion, onSubmit, onClose, deleteQuestion, onDelete, children }: Props) {
+export function EditForm(props: Props) {
+  const { ref, label, state, closeQuestion, onSubmit, onClose, deleteQuestion, onDelete, children } = props
   const { unsaved, saving, errors, run } = state
 
   return (
     <form
+      ref={ref}
       noValidate
       onSubmit={(event) => {
         event.preventDefault()

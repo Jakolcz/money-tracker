@@ -29,7 +29,7 @@ export function LineRow({ line, template, save, onTicked, onDeleted, onGone }: P
     }
     if (value) onTicked()
   })
-  const { editing, edit, form } = useLineEditor<Line, Partial<LineRequest>>({
+  const { editing, refocus, edit, form } = useLineEditor<Line, Partial<LineRequest>>({
     line,
     update,
     remove: () => save(() => deleteLine(line.id)),
@@ -39,7 +39,7 @@ export function LineRow({ line, template, save, onTicked, onDeleted, onGone }: P
 
   if (editing) {
     return (
-      <li>
+      <li id={line.id}>
         <LineForm {...form} />
       </li>
     )
@@ -57,7 +57,7 @@ export function LineRow({ line, template, save, onTicked, onDeleted, onGone }: P
   )
 
   return (
-    <li className="py-1">
+    <li id={line.id} className="py-1">
       <div className="flex items-center gap-2">
         {template ? (
           <div className="flex min-h-11 min-w-0 flex-1 items-center">{text}</div>
@@ -85,7 +85,7 @@ export function LineRow({ line, template, save, onTicked, onDeleted, onGone }: P
             {formatAmount(line.planned)}
           </div>
         </div>
-        <Button aria-label={`Upravit řádek ${line.name}`} autoFocus={editing === false} onClick={edit}>
+        <Button aria-label={`Upravit řádek ${line.name}`} autoFocus={refocus} onClick={edit}>
           <span aria-hidden="true">✎</span>
         </Button>
       </div>

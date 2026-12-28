@@ -1,7 +1,7 @@
 import { type Currency, formatQuantity, parseUnsigned } from '../amount.ts'
 
-/** A rate has more decimals than an amount in CZK, so it is read like EUR. */
-export const parseRate = (text: string) => parseUnsigned(text, 'EUR')
+/** Like EUR, because a rate has more decimals than an amount in CZK. In `25.125` the dot surely means decimals. */
+export const parseRate = (text: string) => parseUnsigned(text.replace('.', ','), 'EUR')
 
 /**
  * How much was bought, from the amount paid and the rate. The only money counted in the browser: it is just typed for

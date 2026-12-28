@@ -2,15 +2,20 @@ import { type ReactNode, useRef, useState } from 'react'
 import { formatCzk } from '../amount.ts'
 import { AddNew } from '../editing/AddNew.tsx'
 import { ErrorNote } from '../editing/ErrorNote.tsx'
+import { mayMoveFocus } from '../editing/focus.ts'
 import { OutdatedNote } from '../editing/OutdatedNote.tsx'
 import { TotalBar } from '../editing/TotalBar.tsx'
 import { useLeaveQuestion } from '../editing/unsaved.ts'
 import type { Save } from '../editing/useSaved.ts'
+import { daysSince, formatDay } from '../day.ts'
 import type { Draft } from './AmountForm.tsx'
 import { addLine, type Line, linesOf, type LineRequest, type Portfolio } from './api.ts'
 import { LineForm } from './LineForm.tsx'
 import { LineRow } from './LineRow.tsx'
 import { TypeHeader } from './TypeHeader.tsx'
+
+/** Over holidays a rate is a few days old. Anything older means that the server cannot download it. */
+const OLD_RATE_DAYS = 7
 
 type Props = {
   portfolio: Portfolio
@@ -35,6 +40,10 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
   const withoutValue = lines.filter((line) => line.value === null)
   const missingRates = [...new Set(withoutValue.map((line) => line.currency))].join(' a ')
 
+  const oldRates = portfolio.rates.filter(
+    ({ currency, validAt }) => daysSince(validAt) > OLD_RATE_DAYS && lines.some((line) => line.currency === currency),
+  )
+
   const focusTotal = () => total.current?.focus({ preventScroll: true })
 
   /** Goes to the next amount in the list, and from the last one to the total. */
@@ -49,15 +58,12 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
     // The row may be going away with the whole page.
     if (!total.current) return
     setGone(line.name)
-    // The user may already be typing in another line.
-    const focused = document.activeElement
-    if (!focused || focused === document.body || focused.closest('li[id]')?.id === line.id) focusTotal()
+    if (mayMoveFocus(document.getElementById(line.id))) focusTotal()
     refresh().catch(() => {})
   }
 
   let note: ReactNode
-  if (outdated) note = <OutdatedNote refresh={refresh} />
-  else if (unsaved > 0) {
+  if (unsaved > 0) {
     note = (
       <>
         Neuložené částky: {unsaved}.{' '}
@@ -75,6 +81,9 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
         </button>
       </>
     )
+  } else if (outdated) note = <OutdatedNote refresh={refresh} />
+  else if (oldRates.length > 0) {
+    note = `Starý kurz: ${oldRates.map(({ currency, validAt }) => `${currency} z ${formatDay(validAt)}`).join(', ')}`
   }
 
   return (
@@ -85,7 +94,23 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
         value={portfolio.total === null ? `chybí kurz ${missingRates}` : formatCzk(portfolio.total)}
         saving={saving}
         note={note}
-      />
+      >
+        {gone !== undefined && (
+          <div className="pb-1 text-sm">
+            <ErrorNote>Řádek „{gone}“ už na serveru není, nejspíš ho někdo smazal.</ErrorNote>
+            <button
+              type="button"
+              className="min-h-8 underline"
+              onClick={() => {
+                setGone(undefined)
+                focusTotal()
+              }}
+            >
+              Skrýt zprávu
+            </button>
+          </div>
+        )}
+      </TotalBar>
 
       {portfolio.total === null && (
         <p className="mt-4 rounded border border-neutral-400 p-3 wrap-anywhere">
@@ -94,7 +119,6 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
           můžete upravovat i teď.
         </p>
       )}
-      {gone !== undefined && <ErrorNote>Řádek „{gone}“ už na serveru není, nejspíš ho někdo smazal.</ErrorNote>}
 
       {lines.length === 0 ? (
         <p className="py-6">Portfolio je zatím prázdné. Přidejte první řádek, třeba spořicí účet nebo akciový fond.</p>

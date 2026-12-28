@@ -10,6 +10,9 @@ export const formatAmount = (amount: number) => plain.format(amount)
 /** `0,12345678` or `1 234,50`: at least two decimals, and all that EUR and BTC can have. */
 export const formatQuantity = (quantity: number) => exact.format(quantity)
 
+/** `12 500`, `12,5`: the shortest way to write a number. */
+const short = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 8 })
+
 /** `1 234,50 Kč` */
 export const formatCzk = (amount: number) => czk.format(amount)
 
@@ -22,16 +25,23 @@ export type ParsedAmount = { amount: number; error?: undefined } | { amount?: un
 
 /**
  * Reads what a person types or pastes. A decimal point works too, because phones set to another language have no
- * comma on their number keyboard. Spaces must split the number into thousands: `12 34` is a typo, not 1234.
+ * comma on their number keyboard. Spaces must split the number into thousands: `12 34` is a typo, not 1234. And
+ * `12.500` can be either 12 500 or 12,5, so it is refused.
  */
 export function parseAmount(text: string, currency: Currency = 'CZK', maxDigits = 12): ParsedAmount {
   // \s covers the non-breaking spaces that Intl prints.
   const normalized = text.replace(/\s+/g, ' ').replace(UNIT[currency], '').trim()
-  const match = /^([-−]?) ?(\d{1,3}(?: \d{3})+|\d+)(?:[.,](\d+))?$/.exec(normalized)
+  const match = /^([-−]?) ?(\d{1,3}(?: \d{3})+|\d+)(?:([.,])(\d+))?$/.exec(normalized)
   if (!match) return { error: 'Napište částku jako číslo, například 1 234,50.' }
 
-  const [, minus, spacedWhole, decimals = ''] = match
+  const [, minus, spacedWhole, separator, decimals = ''] = match
   const whole = spacedWhole.replaceAll(' ', '')
+  if (separator === '.' && decimals.length === 3 && Number(whole) > 0) {
+    const [thousands, tenths] = [Number(whole + decimals), Number(`${whole}.${decimals}`)].map((n) => short.format(n))
+    return {
+      error: `Není jasné, jestli tečka odděluje tisíce. Napište ${thousands}, nebo ${tenths} (bez čárky na klávesnici ${whole}.${decimals}0).`,
+    }
+  }
   if (currency === 'CZK' && decimals.length > 2) return { error: 'Částka může mít nejvýš dvě desetinná místa.' }
   if (decimals.length > 8) return { error: 'Částka může mít nejvýš osm desetinných míst.' }
   if (whole.length > maxDigits) return { error: 'Částka je příliš velká.' }

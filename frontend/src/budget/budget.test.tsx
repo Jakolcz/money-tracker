@@ -821,3 +821,46 @@ test('deleting a line or leaving with an open form says nothing about a lost lin
   await settle()
   expect(fetchMock.mock.calls.slice(calls).map(([url]) => url)).toEqual([expect.stringContaining('/template')])
 })
+
+test('going back to the old balance while a new one is being saved is a change, too', async () => {
+  await open('/')
+  const saved = control('Zůstatek na účtu').value
+  const letGo = holdAnswers()
+  await type('Zůstatek na účtu', '6000')
+  await submit('Zůstatek na účtu')
+  await type('Zůstatek na účtu', saved)
+  await letGo()
+  expect(control('Zůstatek na účtu').value).toBe(saved)
+  expect(text()).toContain('Zatím neuloženo')
+
+  await submit('Zůstatek na účtu')
+  await letGo()
+  expect(api.budgets['2027-01'].balance).toBe(5000)
+  expect(text()).not.toContain('Zatím neuloženo')
+})
+
+test.each([
+  ['an edited line', async () => {
+    await click('Upravit řádek Nájem')
+    await type('Částka', '3100')
+    await submit('Částka')
+  }],
+  ['a deleted line', async () => {
+    await click('Upravit řádek Nájem')
+    await click('Smazat')
+  }],
+  ['a new line', async () => {
+    await click('Přidat řádek')
+    await type('Název', 'Dárek')
+    await type('Částka', '100')
+    await submit('Název')
+  }],
+])('a late answer to %s does not take the focus from the balance', async (_, send) => {
+  await open('/')
+  const letGo = holdAnswers()
+  await send()
+  control('Zůstatek na účtu').focus()
+  await letGo()
+  expect(waiting).toHaveLength(0)
+  expect(document.activeElement).toBe(control('Zůstatek na účtu'))
+})

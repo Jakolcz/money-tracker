@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import { formatCzk, formatQuantity, unitOf } from '../amount.ts'
 import { formatDay } from '../day.ts'
+import { ApiError } from '../api/client.ts'
 import { useLineEditor } from '../editing/useLineEditor.ts'
 import type { Save } from '../editing/useSaved.ts'
+import { MessageError } from '../errorText.ts'
 import { AmountForm, type Draft } from './AmountForm.tsx'
 import { deleteLine, type Line, type LineRequest, linesOf, type Portfolio, type Rate, updateLine } from './api.ts'
 import { LineForm } from './LineForm.tsx'
@@ -27,9 +29,28 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
   const purchases = useRef<HTMLDivElement>(null)
   const purchasesButton = useRef<HTMLButtonElement>(null)
 
-  const update = (change: Partial<LineRequest>) =>
-    save((portfolio) => updateLine(linesOf(portfolio).find((other) => other.id === line.id) ?? line, change))
-  const { editing, edit, form } = useLineEditor<Line, LineRequest>({
+  async function update(change: Partial<LineRequest>) {
+    try {
+      await save((portfolio) => {
+        const latest = linesOf(portfolio).find((other) => other.id === line.id) ?? line
+        // The amount was typed for the line on the screen. In another currency, or next to purchases that were not
+        // there, it would mean something else.
+        const otherMeaning =
+          latest.currency !== line.currency || (latest.purchases.length > 0 && line.purchases.length === 0)
+        if (otherMeaning && ('amount' in change || 'currency' in change)) {
+          throw new MessageError(
+            'Neuloženo. Řádek má mezitím jinou měnu nebo nové nákupy. Zkontrolujte částku a uložte ji znovu.',
+          )
+        }
+        return updateLine(latest, change)
+      })
+    } catch (error) {
+      // Shows right away what is in the way, for example purchases that lock the currency.
+      if (error instanceof ApiError && error.status === 409) await refresh().catch(() => {})
+      throw error
+    }
+  }
+  const { editing, refocus, edit, form } = useLineEditor<Line, LineRequest>({
     line,
     typed: draft !== undefined || showPurchases,
     update,
@@ -59,15 +80,16 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
           onNext={onNext}
           onGone={onGone}
           onEdit={edit}
-          edited={editing === false}
+          refocus={refocus}
         />
       )}
       {line.currency !== 'CZK' && (
         <>
-          <p className="text-sm text-neutral-600">
-            Celkem {formatQuantity(line.quantity)} {unit}
-            {rate && ` · kurz ${formatQuantity(rate.czk)} Kč z ${formatDay(rate.validAt)}`}
-          </p>
+          {rate && (
+            <p className="text-sm text-neutral-600">
+              Kurz {formatQuantity(rate.czk)} Kč z {formatDay(rate.validAt)}
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-x-2">
             <button
               ref={purchasesButton}

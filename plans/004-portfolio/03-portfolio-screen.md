@@ -36,13 +36,22 @@ fields, the same handling of errors, of unsaved text and of an old tab.
   browser at 320 px, 375 px and desktop width. A real phone and a real screen reader were not tried.
 - The parts shared with the budget are in `src/editing`: number fields, forms, adding, the queue with its reloading, and
   the question before leaving. Tests share `src/testScreen.tsx`.
-- Every amount is an open field, so there is nothing to switch on before typing. Enter or ✓ sends it and moves the focus
+- Amounts are open fields, so there is nothing to switch on before typing. Enter or ✓ sends it and moves the focus
   at once, without waiting for the answer; otherwise a phone would close its keyboard. After the last line the focus goes
   to the total.
 - Every line is a form of its own. Phones offer Enter that sends a form only when it holds a single text field.
 - An amount is saved only when it is confirmed, never by just leaving the field: half a number could be saved while
   looking into the bank's app. The bar on top counts what is not saved and can send it all, also after an outage.
 - All types are in one HTML list. With a list for each, a line that gets another type would lose its form and focus.
-- A line with purchases says "bez nákupů" at its amount. Typing the whole balance there would count the purchases twice.
+- A line with purchases shows its whole quantity as text instead, and only the pencil changes the part outside of the
+  purchases. With an open field, typing the whole balance counted the purchases twice. Such a line grows by purchases, so
+  the monthly round does not need it.
+- An amount typed for a line whose currency changed or whose first purchases came on another device is not sent. The
+  line explains it, and the next Enter saves the amount as it is.
+- `12.500` is refused with a question, because it can be 12 500 or 12,5. Not in the rate, where a dot means decimals.
+- An answer moves the focus only when it is in the part that goes away. Otherwise the rest of a number being typed would
+  end up in another field. The same goes for the budget.
+- The pencil waits until a save has ended, because the form would hide an amount that turned out not to be saved.
+- A rate older than 7 days is named in the bar on top. Over holidays it is a few days old at most.
 - Numbers over 15 digits are refused, because JavaScript would change them. The database allows 18.
-- The suggested quantity has two decimals for EUR and eight for BTC. A quantity typed by hand stays until the rate changes.
+- The suggested quantity has two decimals for EUR and eight for BTC. A quantity typed by hand stays.

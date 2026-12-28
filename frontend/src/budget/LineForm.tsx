@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { type Ref, useId } from 'react'
 import { formatAmount, parseAmount } from '../amount.ts'
 import { AmountField } from '../editing/AmountField.tsx'
 import { EditForm } from '../editing/EditForm.tsx'
@@ -11,14 +11,17 @@ import type { Line, LineRequest } from './api.ts'
 type Fields = { name: string; income?: boolean; amount: string; weekly: boolean; note: string }
 
 type Props = {
+  ref?: Ref<HTMLFormElement>
   /** Missing for a new line. */
   line?: Line
+  /** False when a new form opens while the user is typing somewhere else. */
+  autoFocus?: boolean
   onSave: (fields: Omit<LineRequest, 'paid'>) => Promise<void>
   onDelete?: () => Promise<void>
   onClose: () => void
 }
 
-export function LineForm({ line, onSave, onDelete, onClose }: Props) {
+export function LineForm({ ref, line, autoFocus = true, onSave, onDelete, onClose }: Props) {
   const id = useId()
   const state = useEditForm<Fields>({
     name: line?.name ?? '',
@@ -48,6 +51,7 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
 
   return (
     <EditForm
+      ref={ref}
       label={line ? `Upravit řádek ${line.name}` : 'Nový řádek'}
       state={state}
       closeQuestion={line ? undefined : 'Opravdu zahodit rozepsaný řádek?'}
@@ -60,7 +64,7 @@ export function LineForm({ line, onSave, onDelete, onClose }: Props) {
         label="Název"
         name="name"
         maxLength={100}
-        autoFocus={!line}
+        autoFocus={autoFocus && !line}
         readOnly={saving}
         value={fields.name}
         onChange={(name) => change({ name })}

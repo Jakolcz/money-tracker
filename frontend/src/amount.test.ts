@@ -68,3 +68,23 @@ test('a number that JavaScript would change is refused', () => {
 test.each(['-5', '−5', ' - 5'])('%j is refused where a minus makes no sense', (text) => {
   expect(parseUnsigned(text).error).toMatch(/bez minusu/)
 })
+
+test.each([
+  ['12.500', 'EUR', '12\u00a0500, nebo 12,5 ', '12.5000'],
+  ['1.234', 'BTC', '1\u00a0234, nebo 1,234 ', '1.2340'],
+  ['1 234.567', 'EUR', '1\u00a0234\u00a0567, nebo 1\u00a0234,567 ', '1234.5670'],
+  ['12.500', 'CZK', '12\u00a0500, nebo 12,5 ', '12.5000'],
+] as const)('a dot that may separate thousands is refused: %j in %s', (text, currency, choices, without) => {
+  const { error } = parseUnsigned(text, currency)
+  expect(error).toContain(choices)
+  expect(error).toContain(without)
+})
+
+test.each([
+  ['0.125', 0.125],
+  ['12,500', 12.5],
+  ['12.5', 12.5],
+  ['12.5000', 12.5],
+])('%j can only be a number with decimals', (text, amount) => {
+  expect(parseUnsigned(text, 'EUR')).toEqual({ amount })
+})
