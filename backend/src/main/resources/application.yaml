@@ -1,5 +1,11 @@
 quarkus:
   http:
+    auth:
+      permission:
+        # A safety net: a resource that forgets @Authenticated is still closed.
+        api:
+          paths: /api/*
+          policy: authenticated
     cors:
       enabled: true
       origins: ${CORS_ORIGINS:http://localhost:5173}
@@ -45,6 +51,15 @@ mp:
 
 "%prod":
   quarkus:
+    http:
+      auth:
+        permission:
+          # The OpenAPI document and other Quarkus pages are for development only.
+          quarkus-pages:
+            paths: /q/*
+            policy: deny
+      cors:
+        origins: ${CORS_ORIGINS}
     datasource:
       username: ${DB_USERNAME}
       password: ${DB_PASSWORD}

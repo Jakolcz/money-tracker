@@ -2,6 +2,7 @@ package dev.kolacek.moneytracker;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -55,6 +56,7 @@ class MeResourceTest {
                 .options("/api/me")
                 .then()
                 .statusCode(status)
-                .header("Access-Control-Allow-Origin", allowedOrigin == null ? nullValue() : equalTo(allowedOrigin));
+                .header("Access-Control-Allow-Origin", allowedOrigin == null ? nullValue() : equalTo(allowedOrigin))
+                .header("Access-Control-Allow-Credentials", not(equalTo("true")));
     }
 }

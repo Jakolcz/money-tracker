@@ -35,9 +35,16 @@
 - Step 1 is partly done: the development instance exists, but its sign-up mode and sign-in methods are not set yet.
 - The development instance is the default for every profile and `%prod` overrides it without a default. The
   YAML config does not understand a combined `%{dev,test}` key.
-- `@TestSecurity` skips the real token check. It was tried by hand on 2026-12-28 with the packaged app and
-  self-signed keys: a valid token gets 200; a wrong issuer, a foreign key, an expired and an unsigned token get 401.
-  Production also refuses to start when either variable is set but blank.
+- `@TestSecurity` skips the real token check, so `TokenTest` sends tokens signed with a key generated for the run.
+  It sets the issuer itself: in development and tests Quarkus fills in a default issuer when the setting is
+  missing, and a test that reads the issuer from the configuration would not notice.
+- Production refuses to start when `CLERK_ISSUER`, `CLERK_JWKS_URL` or `CORS_ORIGINS` is missing or empty. A value
+  of only spaces is not caught. Quarkus itself accepts missing origins and then refuses every call from the
+  frontend, so `StartupCheck` asks for them.
+- `quarkus.http.auth.permission` requires a token for everything under `/api`, in case a resource forgets
+  `@Authenticated`. An unknown path there answers 401 without a token.
+- Production denies `/q/*`, which holds the OpenAPI document. A health check under `/q/health` would need an
+  exception.
 - The class and the DTO can be package-private, but **endpoint methods must be `public`**. Quarkus only logs a
   warning during the build and answers 404 otherwise.
 - `Cache-Control` is set by `quarkus.http.filter`, not by a response filter class, so that 401s carry it too.
