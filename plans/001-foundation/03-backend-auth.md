@@ -24,17 +24,17 @@
    → verify: a preflight from another origin is refused
 5. [x] Send `Cache-Control: no-store` on everything under `/api`
    → verify: the header is present in the test from step 3
-6. [ ] After step 1, replace the placeholder `replace-me.clerk.invalid` in `application.yaml` with the
-   development instance → verify: a real token from it gets 200 from `/api/me`
+6. [x] Use the new development instance as the default issuer in `application.yaml`
+   → verify: in `quarkus:dev`, a made-up token with the instance's issuer and key id gets 401
+7. [ ] Sign in through the frontend (001-04) → verify: the real token gets 200 from `/api/me`
 
 ## Notes
 
 - No roles and no user table. A valid token from this Clerk instance is the permission.
 - Tests set `sub` explicitly, otherwise `getSubject()` returns null.
-- Step 1 is still open, so the default issuer is a placeholder that no real token passes. Until step 6, set
-  `CLERK_ISSUER` and `CLERK_JWKS_URL` to try a real instance.
-- The placeholder is the default for every profile and `%prod` overrides it without a default. The YAML
-  config does not understand a combined `%{dev,test}` key.
+- Step 1 is partly done: the development instance exists, but its sign-up mode and sign-in methods are not set yet.
+- The development instance is the default for every profile and `%prod` overrides it without a default. The
+  YAML config does not understand a combined `%{dev,test}` key.
 - `@TestSecurity` skips the real token check. It was tried by hand on 2026-12-28 with the packaged app and
   self-signed keys: a valid token gets 200; a wrong issuer, a foreign key, an expired and an unsigned token get 401.
   Production also refuses to start when either variable is set but blank.
