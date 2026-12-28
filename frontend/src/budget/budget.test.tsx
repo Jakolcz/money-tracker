@@ -4,8 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App.tsx'
+import { hasUnsaved } from '../editing/unsaved.ts'
 import { stubApi } from './stubApi.ts'
-import { hasUnsaved } from './useBudget.ts'
 
 vi.mock('@clerk/react', () => ({
   getToken: async () => 'test-token',

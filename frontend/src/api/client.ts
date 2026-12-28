@@ -63,3 +63,11 @@ async function send<T>(url: string, init: RequestInit): Promise<T> {
     throw new ApiError(`${url}: unreadable response`, response.status, cause)
   }
 }
+
+/** Sends a change with an optional JSON body. */
+export const apiWrite = <T>(method: string, path: string, body?: object) =>
+  apiFetch<T>(path, {
+    method,
+    headers: body && { 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  })

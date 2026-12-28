@@ -1,7 +1,7 @@
 import { getToken } from '@clerk/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { LIMIT_MS } from '../api/client.ts'
-import { enqueue, getBudget } from './api.ts'
+import { apiFetch, LIMIT_MS } from './client.ts'
+import { enqueue } from './queue.ts'
 
 vi.mock('@clerk/react', () => ({ getToken: vi.fn() }))
 
@@ -19,7 +19,7 @@ afterEach(() => vi.useRealTimers())
 /** Queues a load and notes when and how it ends. */
 function load(name: string, ends: string[]) {
   const start = Date.now()
-  void enqueue(() => getBudget('2027-01')).then(
+  void enqueue(() => apiFetch('/api/budgets/2027-01')).then(
     () => ends.push(`${name} ok ${Date.now() - start}`),
     () => ends.push(`${name} failed ${Date.now() - start}`),
   )

@@ -1,8 +1,8 @@
 import { useId } from 'react'
 import { Button } from '../Button.tsx'
+import { ErrorNote } from '../editing/ErrorNote.tsx'
+import { useChoice } from '../editing/useSaved.ts'
 import { saveErrorText } from '../errorText.ts'
-import { ErrorNote } from './ErrorNote.tsx'
-import { useChoice } from './useBudget.ts'
 
 type Props = { label: string; value: number; max: number; onSave: (value: number) => Promise<void> }
 

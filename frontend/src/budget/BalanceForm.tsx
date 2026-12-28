@@ -1,8 +1,8 @@
 import { type Dispatch, type Ref, type SetStateAction, type SubmitEvent, useRef, useState } from 'react'
 import { parseAmount } from '../amount.ts'
 import { Button } from '../Button.tsx'
+import { AmountField } from '../editing/AmountField.tsx'
 import { saveErrorText } from '../errorText.ts'
-import { AmountField } from './AmountField.tsx'
 
 type Props = {
   saved: string

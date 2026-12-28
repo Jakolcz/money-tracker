@@ -1,15 +1,18 @@
 import { type ReactNode, useRef, useState } from 'react'
-import { useBeforeUnload, useBlocker } from 'react-router'
 import { formatAmount, formatCzk } from '../amount.ts'
-import { AddLine } from './AddLine.tsx'
-import { type Budget, updateBudget } from './api.ts'
+import { AddNew } from '../editing/AddNew.tsx'
+import { ErrorNote } from '../editing/ErrorNote.tsx'
+import { OutdatedNote } from '../editing/OutdatedNote.tsx'
+import { TotalBar } from '../editing/TotalBar.tsx'
+import { useLeaveQuestion } from '../editing/unsaved.ts'
+import type { Save } from '../editing/useSaved.ts'
+import { addLine, type Budget, type LineRequest, updateBudget } from './api.ts'
 import { BalanceForm } from './BalanceForm.tsx'
-import { ErrorNote } from './ErrorNote.tsx'
+import { LineForm } from './LineForm.tsx'
 import { LineRow } from './LineRow.tsx'
 import { Stepper } from './Stepper.tsx'
-import { hasUnsaved, type Save } from './useBudget.ts'
 
-type Props = { budget: Budget; saving: boolean; outdated: boolean; save: Save; refresh: () => Promise<void> }
+type Props = { budget: Budget; saving: boolean; outdated: boolean; save: Save<Budget>; refresh: () => Promise<void> }
 
 /** One month, or the template, which has no payments and no balance. */
 export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
@@ -22,15 +25,7 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
   const balanceInput = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      currentLocation.pathname !== nextLocation.pathname &&
-      hasUnsaved() &&
-      !window.confirm('Některé změny ještě nejsou uložené. Opravdu odejít?'),
-  )
-  useBeforeUnload((event) => {
-    if (hasUnsaved()) event.preventDefault()
-  })
+  useLeaveQuestion()
 
   const weeksInMonth = (
     <Stepper
@@ -45,11 +40,7 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
     />
   )
 
-  const outdatedNote = outdated && (
-    <button type="button" className="underline" onClick={() => void refresh().catch(() => {})}>
-      Možná není aktuální, načíst znovu
-    </button>
-  )
+  const outdatedNote = outdated && <OutdatedNote refresh={refresh} />
 
   let balanceNote: ReactNode
   if (balanceDraft !== undefined) balanceNote = 'Nový zůstatek zatím není uložený.'
@@ -66,26 +57,12 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
       {template ? (
         <p role="status">{outdatedNote}</p>
       ) : (
-        <div className="sticky top-0 z-10 -mx-4 mt-2 border-b border-neutral-200 bg-white px-4 pt-3 pb-1">
-          <div className="flex justify-between gap-2">
-            <span aria-hidden="true">Po zaplacení zbude</span>
-            {/* The delay keeps it from flashing when the answer is quick. */}
-            <span
-              aria-hidden="true"
-              className={`text-sm text-neutral-600 ${saving ? 'opacity-100 transition-opacity delay-300' : 'opacity-0'}`}
-            >
-              Přepočítávám…
-            </span>
-          </div>
-          <p role="status" className="text-3xl font-semibold wrap-anywhere tabular-nums">
-            <span className="sr-only">Po zaplacení zbude </span>
-            {budget.leftAfterPayments == null ? 'doplňte zůstatek' : formatCzk(budget.leftAfterPayments)}
-          </p>
-          {/* Always takes its room, so that the list does not move under a finger. */}
-          <p role="status" className="min-h-8 text-sm leading-8">
-            {outdatedNote || balanceNote}
-          </p>
-        </div>
+        <TotalBar
+          label="Po zaplacení zbude"
+          value={budget.leftAfterPayments == null ? 'doplňte zůstatek' : formatCzk(budget.leftAfterPayments)}
+          saving={saving}
+          note={outdatedNote || balanceNote}
+        />
       )}
 
       <div className="mt-4 max-w-md space-y-3">
@@ -153,7 +130,16 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
         </ul>
       )}
 
-      <AddLine save={save} refresh={refresh} />
+      <div className="mt-3">
+        <AddNew
+          what="řádek"
+          add={(line: LineRequest) => save(({ key }) => addLine(key, line))}
+          refresh={refresh}
+          form={({ onSave, onClose }) => (
+            <LineForm onSave={(fields) => onSave({ ...fields, paid: false })} onClose={onClose} />
+          )}
+        />
+      </div>
       {/* Set once a month at most, so on a phone it must not push the lines down. */}
       {!template && <div className="mt-8 max-w-md">{weeksInMonth}</div>}
     </div>

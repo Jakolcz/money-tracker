@@ -3,13 +3,17 @@ import { Link, Navigate, useParams } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import { Button } from '../Button.tsx'
 import { buttonClass } from '../buttonClass.ts'
+import { ErrorNote } from '../editing/ErrorNote.tsx'
+import { NotLoaded } from '../editing/NotLoaded.tsx'
+import { hasUnsaved } from '../editing/unsaved.ts'
+import { type Save, useChoice, useOnReturn, useSaved } from '../editing/useSaved.ts'
 import { errorText } from '../errorText.ts'
 import { useTitle } from '../useTitle.ts'
-import { createMonth } from './api.ts'
+import { type Budget, createMonth } from './api.ts'
 import { BudgetView } from './BudgetView.tsx'
-import { ErrorNote } from './ErrorNote.tsx'
 import { currentMonth, isMonth, monthName, shiftMonth } from './month.ts'
-import { hasUnsaved, type Save, useBudget, useChoice, useOnReturn } from './useBudget.ts'
+
+const useBudget = (key: string) => useSaved<Budget>(`/api/budgets/${key}`)
 
 export function MonthPage() {
   const { month = currentMonth() } = useParams()
@@ -48,14 +52,14 @@ function Month({ month }: { month: string }) {
 }
 
 function MonthBudget({ month }: { month: string }) {
-  const { budget, error, saving, outdated, reload, refresh, save } = useBudget(month)
+  const { data: budget, error, saving, outdated, reload, refresh, save } = useBudget(month)
 
   if (budget) return <BudgetView budget={budget} saving={saving} outdated={outdated} save={save} refresh={refresh} />
   if (error instanceof ApiError && error.status === 404) return <MissingMonth month={month} save={save} reload={reload} />
-  return <NotLoaded error={error} reload={reload} />
+  return <NotLoaded what="Rozpočet" error={error} reload={reload} />
 }
 
-function MissingMonth({ month, save, reload }: { month: string; save: Save; reload: () => void }) {
+function MissingMonth({ month, save, reload }: { month: string; save: Save<Budget>; reload: () => void }) {
   const template = useBudget('template')
   const creation = useChoice(false, async () => {
     try {
@@ -67,8 +71,8 @@ function MissingMonth({ month, save, reload }: { month: string; save: Save; relo
     }
   })
 
-  if (!template.budget) return <NotLoaded error={template.error} reload={template.reload} />
-  if (template.budget.items.length === 0) {
+  if (!template.data) return <NotLoaded what="Rozpočet" error={template.error} reload={template.reload} />
+  if (template.data.items.length === 0) {
     return (
       <div className="mt-6 space-y-4">
         <p>
@@ -94,7 +98,7 @@ function MissingMonth({ month, save, reload }: { month: string; save: Save; relo
 
 export function TemplatePage() {
   useTitle('Šablona měsíce')
-  const { budget, error, saving, outdated, reload, refresh, save } = useBudget('template')
+  const { data: budget, error, saving, outdated, reload, refresh, save } = useBudget('template')
 
   return (
     <div className="max-w-2xl">
@@ -102,28 +106,12 @@ export function TemplatePage() {
       <p className="mt-3 text-neutral-600">
         Každý nový měsíc začíná jako kopie šablony. Měsíce, které už existují, se její úpravou nezmění.
       </p>
-      {budget ? <BudgetView budget={budget} saving={saving} outdated={outdated} save={save} refresh={refresh} /> : <NotLoaded error={error} reload={reload} />}
+      {budget ? <BudgetView budget={budget} saving={saving} outdated={outdated} save={save} refresh={refresh} /> : <NotLoaded what="Rozpočet" error={error} reload={reload} />}
       <p className="mt-8">
         <Link to="/" className="inline-block py-2 text-teal-800 underline">
           Přejít na aktuální měsíc
         </Link>
       </p>
-    </div>
-  )
-}
-
-function NotLoaded({ error, reload }: { error: unknown; reload: () => void }) {
-  if (error === undefined) {
-    return (
-      <p role="status" className="mt-6">
-        Načítám…
-      </p>
-    )
-  }
-  return (
-    <div className="mt-6 space-y-4">
-      <ErrorNote>Rozpočet se nepodařilo načíst. {errorText(error)}</ErrorNote>
-      <Button onClick={reload}>Zkusit znovu</Button>
     </div>
   )
 }
