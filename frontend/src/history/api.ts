@@ -1,27 +1,16 @@
 import { ApiError, apiFetch, apiWrite } from '../api/client.ts'
 import type { components } from '../api/schema.d.ts'
-import { today } from '../day.ts'
 import { isRefused } from '../editing/useSaved.ts'
 import { MessageError } from '../errorText.ts'
 
-// Temporary: these types are written by hand from the contract in plans/005-history/01-history-api.md. Once the API is
-// merged, they come from the generated schema.
-export type Snapshot = {
-  date: string
-  total: number
-  change: number | null
-  changePercent: number | null
-  types: { type: components['schemas']['PortfolioType']; total: number }[]
-}
-export type GoalRequest = { amount: number; targetDate: string }
-export type Goal = GoalRequest & { progressPercent: number | null; missing: number | null; daysLeft: number }
-export type History = {
-  /** Newest first. */
-  snapshots: Snapshot[]
-  summary: { firstDate: string; days: number; gain: number; growthPercent: number | null } | null
-  goal: Goal | null
-}
-// End of the temporary types.
+type Schemas = components['schemas']
+/** Its snapshots go from the newest. */
+export type History = Schemas['HistoryResponse']
+export type Snapshot = Schemas['SnapshotResponse']
+export type Goal = Schemas['GoalResponse']
+export type GoalRequest = Schemas['GoalRequest']
+
+const DAY = 24 * 60 * 60 * 1000
 
 export type SavedToday = {
   history: History
@@ -34,9 +23,12 @@ export type SavedToday = {
 
 export const loadHistory = () => apiFetch<History>('/api/history')
 
-/** Saves today's total of the portfolio. The answer does not tell what it replaced, so the history is loaded first. */
-export async function saveToday(): Promise<SavedToday> {
-  const before = await loadHistory()
+/** Today on the server. By the clock of a device that is behind, a row saved a moment ago would be in the future. */
+export const serverToday = ({ summary }: History) =>
+  summary && new Date(Date.parse(summary.firstDate) + summary.days * DAY).toISOString().slice(0, 10)
+
+/** Saves today's total of the portfolio. The answer does not tell what it replaced, so it needs the history `before`. */
+export async function saveToday(before: History): Promise<SavedToday> {
   let history: History
   try {
     history = await apiWrite<History>('PUT', '/api/snapshots/today')
@@ -50,8 +42,8 @@ export async function saveToday(): Promise<SavedToday> {
       { cause: error },
     )
   }
-  // The import can leave a row with a typing error in the future, which would come first.
-  const index = history.snapshots.findIndex(({ date }) => date <= today())
+  // Not always the first one: the import can leave a row with a typing error in the future.
+  const index = history.snapshots.findIndex(({ date }) => date === serverToday(history))
   const snapshot = history.snapshots[index]
   return {
     history,

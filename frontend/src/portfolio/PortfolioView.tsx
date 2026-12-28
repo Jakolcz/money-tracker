@@ -10,7 +10,7 @@ import { useLeaveQuestion } from '../editing/unsaved.ts'
 import type { Save } from '../editing/useSaved.ts'
 import { daysSince, formatDay } from '../day.ts'
 import { MessageError } from '../errorText.ts'
-import { type SavedToday, saveToday } from '../history/api.ts'
+import { loadHistory, type SavedToday, saveToday } from '../history/api.ts'
 import { SaveToday } from '../history/SaveToday.tsx'
 import type { Draft } from './AmountForm.tsx'
 import { addLine, type Line, linesOf, type LineRequest, loadPortfolio, type Portfolio } from './api.ts'
@@ -31,6 +31,9 @@ type Props = {
   refresh: () => Promise<void>
 }
 
+/** Everything that a snapshot stores, for comparing. */
+const totals = ({ total, types }: Portfolio) => JSON.stringify([total, types.map((part) => [part.type, part.total])])
+
 export function PortfolioView({ portfolio, saving, failures, outdated, save, refresh }: Props) {
   /** What was typed over the amounts, by the id of the line. */
   const [drafts, setDrafts] = useState<Record<string, Draft | undefined>>({})
@@ -38,8 +41,8 @@ export function PortfolioView({ portfolio, saving, failures, outdated, save, ref
   const [gone, setGone] = useState<Line[]>([])
   const total = useRef<HTMLParagraphElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  /** Called with the total on the screen when nothing is on its way any more. */
-  const [onSettled, setOnSettled] = useState<{ call: (total: Portfolio['total']) => void }>()
+  /** Called with what is on the screen when nothing is on its way any more. */
+  const [onSettled, setOnSettled] = useState<{ call: (shown: Portfolio) => void }>()
 
   useLeaveQuestion()
 
@@ -53,20 +56,42 @@ export function PortfolioView({ portfolio, saving, failures, outdated, save, ref
   )
 
   useEffect(() => {
-    if (!saving) onSettled?.call(portfolio.total)
-  }, [saving, onSettled, portfolio.total])
+    if (!saving) onSettled?.call(portfolio)
+  }, [saving, onSettled, portfolio])
 
   const sendAmounts = () =>
     list.current!.querySelectorAll<HTMLFormElement>('form[data-amount-unsaved]').forEach((row) => row.requestSubmit())
 
+  /** Runs `action` only when the server has the same totals as the screen. Otherwise shows the new ones. */
+  async function ifUnchanged(shown: Portfolio, action = async () => {}) {
+    let changed = false
+    let before = ''
+    await save(async () => {
+      const latest = await loadPortfolio()
+      changed = totals(latest) !== totals(shown)
+      if (changed && shown.total !== null && shown.total !== latest.total) before = ` Předtím tu bylo ${formatCzk(shown.total)}.`
+      if (!changed) await action()
+      return latest
+    })
+    if (changed) {
+      throw new MessageError(
+        `Dnešní stav není uložený, protože se portfolio mezitím změnilo.${before} Zkontrolujte ho a stiskněte tlačítko znovu.`,
+      )
+    }
+  }
+
   /**
-   * Saves the typed amounts and then the total, but only the one that is on the screen. A snapshot cannot be repaired
-   * later, so after a failed change, or when the server has another total, the user has to look and press again.
+   * Saves the typed amounts and then today's total, but only what the user has seen. A snapshot cannot be repaired
+   * later, so after a failed change, or when something changed elsewhere, the user has to look and press again.
    */
   async function saveAll() {
     const failedBefore = failures.current
+    const settled = () => new Promise<Portfolio>((resolve) => setOnSettled({ call: resolve }))
+    const history = await loadHistory()
+    // The answers to the amounts bring everything that has changed elsewhere. Later it could not be told apart.
+    if (unsaved > 0) await ifUnchanged(await settled())
     sendAmounts()
-    const shown = await new Promise<Portfolio['total']>((resolve) => setOnSettled({ call: resolve }))
+    const shown = await settled()
     if (document.querySelector('form[data-unsaved]')) {
       throw new MessageError(
         'Dnešní stav není uložený, protože na stránce zůstalo něco neuloženého. Uložte to nebo zrušte a zkuste to znovu.',
@@ -77,16 +102,11 @@ export function PortfolioView({ portfolio, saving, failures, outdated, save, ref
         'Dnešní stav není uložený, protože se nepovedla změna před ním. Zkontrolujte portfolio a stiskněte tlačítko znovu.',
       )
     }
-    const answer: { saved?: SavedToday } = {}
-    await save(async () => {
-      const latest = await loadPortfolio()
-      if (latest.total === shown) answer.saved = await saveToday()
-      return latest
+    let saved!: SavedToday
+    await ifUnchanged(shown, async () => {
+      saved = await saveToday(history)
     })
-    if (answer.saved) return answer.saved
-    throw new MessageError(
-      `Dnešní stav není uložený, protože součet portfolia se mezitím změnil.${shown === null ? '' : ` Předtím tu bylo ${formatCzk(shown)}.`} Zkontrolujte nový součet a stiskněte tlačítko znovu.`,
-    )
+    return saved
   }
 
   const focusTotal = () => total.current?.focus({ preventScroll: true })

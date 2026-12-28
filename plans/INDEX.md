@@ -22,7 +22,7 @@ Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in syn
 | [004-03 Portfolio screen](004-portfolio/03-portfolio-screen.md) | Done | 001-04, 004-02 | 2026-12-28 |
 | **[005 History and goal](005-history/MASTER-PLAN.md)** | In Progress | 004 | 2026-12-28 |
 | [005-01 History API](005-history/01-history-api.md) | Done | 004-02 | 2026-12-28 |
-| [005-02 History screen](005-history/02-history-screen.md) | In Progress | 004-03, 005-01 | 2026-12-28 |
+| [005-02 History screen](005-history/02-history-screen.md) | Done | 004-03, 005-01 | 2026-12-28 |
 | **[002 Deployment](002-deployment/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
 | [002-01 Native image build](002-deployment/01-native-image.md) | Planned | 001-03 | 2026-12-28 |
 | [002-02 Server stack and tunnel](002-deployment/02-server-stack.md) | Planned | 002-01 | 2026-12-28 |

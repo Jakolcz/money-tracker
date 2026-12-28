@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatCzk } from '../amount.ts'
 import { Button } from '../Button.tsx'
-import { formatDay, today } from '../day.ts'
+import { formatDay } from '../day.ts'
 import { ErrorNote } from '../editing/ErrorNote.tsx'
 import { mayMoveFocus } from '../editing/focus.ts'
 import { useLineEditor } from '../editing/useLineEditor.ts'
@@ -15,13 +15,15 @@ import { SnapshotForm } from './SnapshotForm.tsx'
 
 type Props = {
   snapshot: Snapshot
+  /** Comes from the import, and the server would refuse any correction of it. */
+  future: boolean
   save: Save<History>
   onDeleted: () => void
   /** The snapshot was deleted elsewhere. */
   onGone: () => void
 }
 
-export function SnapshotRow({ snapshot, save, onDeleted, onGone }: Props) {
+export function SnapshotRow({ snapshot, future, save, onDeleted, onGone }: Props) {
   const { date, total, change, changePercent, types } = snapshot
   const [showTypes, setShowTypes] = useState(false)
   const { editing, refocus, edit, form } = useLineEditor<Snapshot, Pick<Snapshot, 'date' | 'total'>>({
@@ -37,8 +39,6 @@ export function SnapshotRow({ snapshot, save, onDeleted, onGone }: Props) {
     onDeleted,
     onGone,
   })
-  /** Comes from the import, and the server would refuse any correction of it. */
-  const future = date > today()
   const removal = useChoice(false, async () => {
     await form.onDelete()
     if (mayMoveFocus(document.getElementById(date))) onDeleted()

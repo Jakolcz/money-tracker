@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { formatCzk } from '../amount.ts'
-import { formatDay, formatDaysFromToday, today } from '../day.ts'
+import { formatDay, formatDaysFromToday } from '../day.ts'
 import { AddNew } from '../editing/AddNew.tsx'
 import { mayMoveFocus } from '../editing/focus.ts'
 import { ErrorNote } from '../editing/ErrorNote.tsx'
@@ -10,7 +10,7 @@ import { OutdatedNote } from '../editing/OutdatedNote.tsx'
 import { TotalBar } from '../editing/TotalBar.tsx'
 import { useLeaveQuestion } from '../editing/unsaved.ts'
 import type { Save } from '../editing/useSaved.ts'
-import { type History, type SavedToday, saveToday, type Snapshot } from './api.ts'
+import { type History, loadHistory, type SavedToday, saveToday, serverToday, type Snapshot } from './api.ts'
 import { Change } from './Change.tsx'
 import { GoalSection } from './GoalSection.tsx'
 import { LazyChart } from './LazyChart.tsx'
@@ -37,6 +37,7 @@ export function HistoryView({ history, saving, outdated, save, refresh }: Props)
 
   const { snapshots, summary, goal } = history
   const [latest, previous] = snapshots
+  const inFuture = ({ date }: Snapshot) => date > serverToday(history)!
   const focusTotal = () => total.current?.focus({ preventScroll: true })
   const outdatedNote = outdated && <OutdatedNote refresh={refresh} />
   const goneNote = (
@@ -67,7 +68,7 @@ export function HistoryView({ history, saving, outdated, save, refresh }: Props)
             )
           }
         >
-          {latest.date > today() && (
+          {inFuture(latest) && (
             <ErrorNote>Tenhle stav je v budoucnosti. Smažte ho v seznamu, jinak přehled nesedí.</ErrorNote>
           )}
           {outdated && <p className="pb-1 text-sm">{outdatedNote}</p>}
@@ -99,7 +100,7 @@ export function HistoryView({ history, saving, outdated, save, refresh }: Props)
           save={async () => {
             let saved!: SavedToday
             await save(async () => {
-              saved = await saveToday()
+              saved = await saveToday(await loadHistory())
               return saved.history
             })
             return saved
@@ -135,6 +136,7 @@ export function HistoryView({ history, saving, outdated, save, refresh }: Props)
             <SnapshotRow
               key={snapshot.date}
               snapshot={snapshot}
+              future={inFuture(snapshot)}
               save={save}
               onDeleted={focusTotal}
               onGone={() => {

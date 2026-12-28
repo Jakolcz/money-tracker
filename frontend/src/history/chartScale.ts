@@ -4,14 +4,14 @@ import type { Snapshot } from './api.ts'
 const DAY = 24 * 60 * 60 * 1000
 
 /**
- * From the oldest. `time` puts every point at its date, however far apart the snapshots are. `dot` marks the ones that
- * are not lost in a dense line, so that a line over an empty year does not look like measured data.
+ * From the oldest. `time` puts every point at its date, however far apart the snapshots are. `dot` marks the newest
+ * one and those that are not lost in a dense line, so that a line over an empty year does not look like measured data.
  */
 export function toPoints(snapshots: Snapshot[]) {
   const points = snapshots.map(({ date, total }) => ({ date, total, time: Date.parse(date) })).reverse()
   const near = (points[points.length - 1].time - points[0].time) / 30
   const apart = (i: number) => i > 0 && i < points.length && points[i].time - points[i - 1].time > near
-  return points.map((point, i) => ({ ...point, dot: points.length === 1 || apart(i) || apart(i + 1) }))
+  return points.map((point, i) => ({ ...point, dot: i === points.length - 1 || apart(i) || apart(i + 1) }))
 }
 
 /** How many months can be between two marks. */

@@ -166,18 +166,33 @@ test('one press in the portfolio saves the typed amounts, then the total, and sa
   await settle()
 
   expect(calls()).toEqual([
-    'PUT /api/portfolio/items/fund', 'PUT /api/portfolio/items/cash', 'GET /api/portfolio', 'GET /api/history',
-    'PUT /api/snapshots/today',
+    // The first look at the portfolio is for what has changed elsewhere, before the answers to the amounts bring it.
+    'GET /api/history', 'GET /api/portfolio', 'PUT /api/portfolio/items/fund', 'PUT /api/portfolio/items/cash',
+    'GET /api/portfolio', 'PUT /api/snapshots/today',
   ])
   expect(stored('2027-01-15')).toMatchObject({ total: 120000, types: [{ total: 85000 }, { total: 35000 }] })
   expect(statuses().at(-1)).toBe('Uloženo k 15. 1. 2027: 120 000,00 KčOd 18. 12. 2026 přibylo 20 000,00 Kč (+20,00 %).')
   expect([alerts(), hasUnsaved()]).toEqual([[], false])
 })
 
+/** Runs `action` before the first call that writes, and lets it fail if `action` throws. */
+function beforeFirstWrite(action: () => void) {
+  let done = false
+  fetchMock.mockImplementation(async (url, init) => {
+    if (init?.method && !done) {
+      done = true
+      action()
+    }
+    return both.fetch(url, init)
+  })
+}
+
 test('nothing is saved when one of the amounts fails', async () => {
   await open('/portfolio')
   await type('Fond, částka', '85000')
-  fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  beforeFirstWrite(() => {
+    throw new TypeError('Failed to fetch')
+  })
   await click('Uložit dnešní stav')
   await settle()
   expect(stored('2027-01-15')).toBeUndefined()
@@ -244,10 +259,10 @@ test.each([
   expect(stored('2027-01-15')?.total).toBe(112500)
 })
 
-test('nothing is saved when a line with a typed amount was deleted elsewhere', async () => {
+test('nothing is saved when a line with a typed amount is deleted elsewhere', async () => {
   await open('/portfolio')
   await type('Fond, částka', '85000')
-  portfolio.store.lines.shift()
+  beforeFirstWrite(() => portfolio.store.lines.shift())
   await click('Uložit dnešní stav')
   await settle()
   expect(api.store.snapshots).toHaveLength(2)
@@ -265,6 +280,18 @@ test.each([
   ['another device has changed a line', async () => {
     portfolio.store.lines[0].amount = 900000
   }, 930000],
+  ['another device has changed a line, and an amount is typed', async () => {
+    portfolio.store.lines[0].amount = 900000
+    await type('Hotovost, částka', '35000')
+  }, 930000, 935000],
+  ['the answer to an amount got lost, it was taken back, and another one is typed', async () => {
+    loseAnswers(() => Promise.reject(new TypeError('Failed to fetch')))
+    await type('Fond, částka', '85000')
+    await submit('Fond, částka')
+    fetchMock.mockImplementation(both.fetch)
+    await click('Vrátit původní částku: Fond')
+    await type('Hotovost, částka', '35000')
+  }, 115000, 120000],
   ['the answer to an amount got lost and the amount was taken back', async () => {
     loseAnswers(() => Promise.reject(new TypeError('Failed to fetch')))
     await type('Fond, částka', '85000')
@@ -278,19 +305,72 @@ test.each([
     await comeBack()
     portfolio.store.rates = [{ ...eurRate, czk: 26 }]
   }, 112600],
-])('a total that is not on the screen is shown first and saved only by another press: %s', async (_, change, newTotal) => {
+])('a total that is not on the screen is shown first and saved only by another press: %s', async (_, change, newTotal, afterTyped = newTotal) => {
   await open('/portfolio')
   await change()
   const shown = status()!.replace('Celkem ', '')
   await click('Uložit dnešní stav')
   await settle()
   expect(api.store.snapshots).toHaveLength(2)
-  expect(alerts().at(-1)?.replace(/\s/g, ' ')).toContain(`součet portfolia se mezitím změnil. Předtím tu bylo ${shown}.`)
+  expect(alerts().at(-1)?.replace(/\s/g, ' ')).toContain(`protože se portfolio mezitím změnilo. Předtím tu bylo ${shown}.`)
   expect(status()?.replace(/\D/g, '')).toBe(`${newTotal}00`)
 
   await click('Uložit dnešní stav')
   await settle()
-  expect(stored('2027-01-15')?.total).toBe(newTotal)
+  expect(stored('2027-01-15')?.total).toBe(afterTyped)
+  expect(alerts()).toEqual([])
+})
+
+test('the same total made of other types has to be seen first, too', async () => {
+  await open('/portfolio')
+  portfolio.store.lines[0].amount -= 50000
+  portfolio.store.lines[1].amount += 50000
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(api.store.snapshots).toHaveLength(2)
+  // There is no other total to name.
+  expect(alerts()).toEqual([expect.stringContaining('mezitím změnilo. Zkontrolujte')])
+
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(stored('2027-01-15')?.types).toEqual([{ type: 'STOCKS', total: 30000 }, { type: 'CASH', total: 80000 }])
+})
+
+test('a total that was missing before has to be seen first', async () => {
+  portfolio.store.lines.push(structuredClone(euro))
+  await open('/portfolio')
+  expect(status()).toBe('Celkem chybí kurz EUR')
+  portfolio.store.rates.push(eurRate)
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(api.store.snapshots).toHaveLength(2)
+  expect(alerts()).toEqual([expect.stringContaining('mezitím změnilo. Zkontrolujte')])
+  expect(status()).toBe('Celkem 112 500,00 Kč')
+})
+
+test('an expired sign-in is certainly not saved, and says so', async () => {
+  await open('/vyvoj')
+  loseAnswers(async () => new Response(null, { status: 401 }))
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(alerts()).toEqual([expect.stringContaining('Neuloženo. Přihlášení vypršelo.')])
+})
+
+test('a device whose clock is a day behind still finds the row that it has just saved', async () => {
+  api.store.snapshots = []
+  const here = new Date()
+  // Only the server lives in the next day.
+  fetchMock.mockImplementation(async (url, init) => {
+    vi.setSystemTime('2027-01-16T12:00:00Z')
+    const answer = await both.fetch(url, init)
+    vi.setSystemTime(here)
+    return answer
+  })
+  await open('/vyvoj')
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(statuses().at(-1)).toBe('Uloženo k 16. 1. 2027: 110 000,00 KčJe to první uložený stav.')
+  expect(rows()[0]).toMatch(/^16\. 1\. 2027Podle typů.*✎$/)
   expect(alerts()).toEqual([])
 })
 
@@ -332,7 +412,7 @@ test('while the total is being saved, the page counts as unsaved and the next am
   await open('/portfolio')
   const letGo = holdAnswers()
   await click('Uložit dnešní stav')
-  await settle()
+  await letGo()
   expect(hasUnsaved()).toBe(true)
   await type('Fond, částka', '85000')
   await submit('Fond, částka')
