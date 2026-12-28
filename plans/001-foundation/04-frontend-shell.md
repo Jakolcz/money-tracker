@@ -1,6 +1,6 @@
 # 001-04 Frontend shell
 
-- **Status:** Planned
+- **Status:** In Progress
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -10,14 +10,14 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
 
 ## Steps
 
-1. [ ] Create `frontend/` with Vite (React + TypeScript), Tailwind 4 through `@tailwindcss/vite`,
+1. [x] Create `frontend/` with Vite (React + TypeScript), Tailwind 4 through `@tailwindcss/vite`,
    `react-router`, `@clerk/react`, `@clerk/localizations` (`csCZ`) and Vitest. Pin TypeScript to 5.x
    → verify: `npm run build` passes
 2. [ ] Add `npm run generate-api`:
    `openapi-typescript ../backend/target/openapi/openapi.json -o src/api/schema.d.ts`. Commit the output.
    The file is produced by a backend build; no running server is needed
    → verify: `MeResource`'s response type appears in `schema.d.ts`
-3. [ ] Write `src/api/client.ts`: one typed `fetch` wrapper that adds the Clerk token, parses JSON and
+3. [x] Write `src/api/client.ts`: one typed `fetch` wrapper that adds the Clerk token, parses JSON and
    throws an error carrying the status. Base URL from `VITE_API_BASE_URL`
    → verify: unit tests for the token header, a 4xx and a network failure
 4. [ ] Build the layout: header, account button, navigation to Rozpočet (`/`), Portfolio (`/portfolio`) and
@@ -40,3 +40,13 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
 - No data-fetching library. Every screen loads one resource and reloads it after a change; a small hook
   covers that. Revisit if screens start sharing data.
 - Check Clerk's current React docs for component names; they changed in recent major versions.
+- Blocked: step 2 and the stale-types check in step 5 wait for the merge of 001-03. Until then
+  `src/api/client.ts` holds one hand-written type, `Me`, marked as temporary. The rest of step 5 works.
+- Step 7 is written. Dependabot reads its configuration only from `main`, so it can be checked after the merge.
+- Step 4 is built and was checked at 375 px and 1280 px, also with the keyboard only, but with a stub in place
+  of Clerk and the API. Still open until the Clerk application exists: a real sign-in, the id from the real
+  `/api/me`, and the link from the sign-in form to the waitlist at `/cekaci-listina`.
+- The API client uses the standalone `getToken` from `@clerk/react`, so callers do not pass a token around.
+- `strict` is set in both `tsconfig` files. The Vite template leaves it out because TypeScript 6 and later turn
+  it on by default; 5.x does not.
+- Vitest is on 4.1, because 5 does not support Node 25. CI runs Node 24.

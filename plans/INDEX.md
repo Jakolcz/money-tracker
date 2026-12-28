@@ -11,7 +11,7 @@ Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in syn
 | [001-01 Repo layout and cleanup](001-foundation/01-repo-layout.md) | Done | | 2026-12-28 |
 | [001-02 Imperative backend](001-foundation/02-imperative-backend.md) | Done | 001-01 | 2026-12-28 |
 | [001-03 Sign-in on the backend](001-foundation/03-backend-auth.md) | In Progress | 001-02 | 2026-12-28 |
-| [001-04 Frontend shell](001-foundation/04-frontend-shell.md) | Planned | 001-03 | 2026-12-28 |
+| [001-04 Frontend shell](001-foundation/04-frontend-shell.md) | In Progress | 001-03 | 2026-12-28 |
 | [001-05 Repo safeguards](001-foundation/05-repo-safeguards.md) | In Progress | 001-01 | 2026-12-28 |
 | **[002 Deployment](002-deployment/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
 | [002-01 Native image build](002-deployment/01-native-image.md) | Planned | 001-03 | 2026-12-28 |

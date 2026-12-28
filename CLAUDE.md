@@ -39,6 +39,7 @@ Frontend (in `frontend/`, after plan 001-04):
     npm run dev                         # app on :5173
     npm run generate-api                # TypeScript types from the backend's OpenAPI file
     npm run build                       # type check + build
+    npm run lint
     npm test
 
 Dev database: `docker compose -f infra/compose.dev.yml up -d` (port 5433; qvak uses 5432).
