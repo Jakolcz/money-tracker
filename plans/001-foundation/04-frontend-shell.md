@@ -13,7 +13,7 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
 1. [x] Create `frontend/` with Vite (React + TypeScript), Tailwind 4 through `@tailwindcss/vite`,
    `react-router`, `@clerk/react`, `@clerk/localizations` (`csCZ`) and Vitest. Pin TypeScript to 5.x
    → verify: `npm run build` passes
-2. [ ] Add `npm run generate-api`:
+2. [x] Add `npm run generate-api`:
    `openapi-typescript ../backend/target/openapi/openapi.json -o src/api/schema.d.ts`. Commit the output.
    The file is produced by a backend build; no running server is needed
    → verify: `MeResource`'s response type appears in `schema.d.ts`
@@ -23,7 +23,7 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
 4. [ ] Build the layout: header, account button, navigation to Rozpočet (`/`), Portfolio (`/portfolio`) and
    Vývoj (`/vyvoj`); a bottom bar on phones. Signed-out visitors see sign-in and the waitlist form
    → verify: signed in, the page shows the id from `/api/me`; checked at 375 px width
-5. [ ] Add `.github/workflows/frontend-ci.yml`: build the backend's OpenAPI file, run `generate-api`,
+5. [x] Add `.github/workflows/frontend-ci.yml`: build the backend's OpenAPI file, run `generate-api`,
    fail on `git diff --exit-code`, then run the linter from the Vite template, `npm run build` and `npm test`.
    Name the job "Frontend checks" and run it on every pull request, without a path filter
    ([001-05](05-repo-safeguards.md) explains why)
@@ -33,20 +33,20 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
 7. [x] Add `npm` for `/frontend` to Dependabot, ignoring major versions of TypeScript, with three groups:
    `react` (`react`, `react-dom`, `@types/react*`), `tailwind` (`tailwindcss`, `@tailwindcss/*`) and
    `frontend` (everything else, minor and patch only)
-8. [ ] Remove "Current state" from `CLAUDE.md` and check that its commands are right
+8. [x] Remove "Current state" from `CLAUDE.md` and check that its commands are right
 
 ## Notes
 
 - No data-fetching library. Every screen loads one resource and reloads it after a change; a small hook
   covers that. Revisit if screens start sharing data.
 - Check Clerk's current React docs for component names; they changed in recent major versions.
-- Blocked: step 2 and the stale-types check in step 5 wait for the merge of 001-03. Until then
-  `src/api/client.ts` holds one hand-written type, `Me`, marked as temporary. The rest of step 5 works.
+- Step 5 was proved locally with the commands CI runs: after a new field in the response record, `git diff
+  --exit-code` failed; after undoing it, it passed.
 - GitHub checks `dependabot.yml` on the pull request, and it passed there.
 - Step 4 is built. The signed-in pages were checked at 375 px and 1280 px, also with the keyboard only, with a
-  stub in place of Clerk and the API. The sign-in and waitlist forms were checked with the real Clerk
-  development instance. Still open: a real sign-in, the id from the real `/api/me`, and the link from the
-  sign-in form to `/cekaci-listina`, which Clerk shows only in waitlist mode (001-03, step 1).
+  stub in place of Clerk and the API. The sign-in and waitlist forms and the links between them were checked
+  with the real Clerk development instance. Still open: a real sign-in, which shows the id from the real
+  `/api/me`, the return to the opened address and the Czech labels of the account button.
 - The API client uses the standalone `getToken` from `@clerk/react`, so callers do not pass a token around.
 - `strict` is set in both `tsconfig` files. The Vite template leaves it out because TypeScript 6 and later turn
   it on by default; 5.x does not.

@@ -34,7 +34,8 @@ Docker running.
     ./mvnw test -Dtest=BudgetTest       # one class
     ./mvnw package -Dnative -Dquarkus.native.container-build=true
 
-Frontend (in `frontend/`, after plan 001-04):
+Frontend (in `frontend/`). Before `generate-api`, run `./mvnw package -DskipTests` in `backend/`; it writes the
+OpenAPI file, which is otherwise missing or old.
 
     npm run dev                         # app on :5173
     npm run generate-api                # TypeScript types from the backend's OpenAPI file
