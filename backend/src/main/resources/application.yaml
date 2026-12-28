@@ -30,6 +30,15 @@ quarkus:
     migrate-at-start: true
   smallrye-openapi:
     store-schema-directory: target/openapi
+  rest-client:
+    cnb:
+      url: https://api.cnb.cz
+    coinmate:
+      url: https://coinmate.io
+
+rate:
+  # For one whole call, from connecting to the last byte.
+  timeout: 5s
 
 # Only tokens signed by this app's own Clerk instance are accepted. The default is the development instance;
 # both values are public. Production has no default, see below.
@@ -48,6 +57,19 @@ mp:
       password: moneytracker
       jdbc:
         url: jdbc:postgresql://localhost:5433/moneytracker
+
+# Tests never call the internet: the application itself plays both sources, see FakeSources.
+"%test":
+  quarkus:
+    scheduler:
+      enabled: false
+    rest-client:
+      cnb:
+        url: http://localhost:${quarkus.http.test-port:8081}/fake
+      coinmate:
+        url: http://localhost:${quarkus.http.test-port:8081}/fake
+  rate:
+    timeout: 2s
 
 "%prod":
   quarkus:
