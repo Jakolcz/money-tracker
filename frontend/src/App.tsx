@@ -1,11 +1,13 @@
 import { ClerkFailed, ClerkLoading, Show, SignIn, Waitlist } from '@clerk/react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { CurrentUser } from './CurrentUser.tsx'
 import { Layout } from './Layout.tsx'
 import { Message } from './Message.tsx'
 import { Screen } from './Screen.tsx'
 
 export function App() {
+  const { pathname } = useLocation()
+
   return (
     <>
       <ClerkLoading>
@@ -21,7 +23,7 @@ export function App() {
           <p className="text-xl font-semibold">Money tracker</p>
           <Routes>
             <Route path="/cekaci-listina" element={<Waitlist />} />
-            <Route path="*" element={<SignIn />} />
+            <Route path="*" element={<SignIn fallbackRedirectUrl={pathname} />} />
           </Routes>
         </main>
       </Show>

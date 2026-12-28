@@ -9,7 +9,7 @@ vi.mock('@clerk/react', () => ({
   ClerkLoading: () => null,
   ClerkFailed: () => null,
   Show: ({ when, children }: { when: string; children: React.ReactNode }) => (when === clerk.state ? children : null),
-  SignIn: () => '[sign-in]',
+  SignIn: (props: { fallbackRedirectUrl: string }) => `[sign-in, then ${props.fallbackRedirectUrl}]`,
   Waitlist: () => '[waitlist]',
   UserButton: () => '[account]',
 }))
@@ -37,10 +37,10 @@ test.each([
   expect(html.match(/<a [^>]*aria-current="page"[^>]*>([^<]*)/g)?.map((a) => a.replace(/.*>/, ''))).toEqual([title])
 })
 
-test('signed out, every address shows only sign-in, except the waitlist', () => {
+test('signed out, every address shows only sign-in that leads back to it, except the waitlist', () => {
   clerk.state = 'signed-out'
 
-  expect(render('/portfolio')).toContain('[sign-in]')
+  expect(render('/portfolio')).toContain('[sign-in, then /portfolio]')
   expect(render('/portfolio')).not.toContain('<nav')
   expect(render('/cekaci-listina')).toContain('[waitlist]')
 })

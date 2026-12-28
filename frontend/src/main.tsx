@@ -3,18 +3,35 @@ import { ClerkProvider } from '@clerk/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
+import { apiBaseUrl } from './api/client.ts'
 import { App } from './App.tsx'
 import './index.css'
 import { Message } from './Message.tsx'
 
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
+const missing = !publishableKey ? 'VITE_CLERK_PUBLISHABLE_KEY' : !apiBaseUrl() ? 'VITE_API_BASE_URL' : undefined
+
+const localization = {
+  ...csCZ,
+  userButton: {
+    ...csCZ.userButton,
+    // csCZ leaves these two in English.
+    action__openUserMenu: 'Otevřít nabídku účtu',
+    action__closeUserMenu: 'Zavřít nabídku účtu',
+  },
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {publishableKey ? (
+    {missing ? (
+      <Message title="Chybí nastavení aplikace">
+        Proměnná <code>{missing}</code> je prázdná. Při vývoji ji doplňte do{' '}
+        <code>frontend/.env.local</code> podle <code>.env.example</code>, při nasazení do nastavení sestavení.
+      </Message>
+    ) : (
       <ClerkProvider
         publishableKey={publishableKey}
-        localization={csCZ}
+        localization={localization}
         appearance={{ variables: { colorPrimary: '#115e59' } }}
         signInUrl="/"
         waitlistUrl="/cekaci-listina"
@@ -23,11 +40,6 @@ createRoot(document.getElementById('root')!).render(
           <App />
         </BrowserRouter>
       </ClerkProvider>
-    ) : (
-      <Message title="Chybí nastavení přihlášení">
-        Proměnná <code>VITE_CLERK_PUBLISHABLE_KEY</code> je prázdná. Zkopírujte <code>.env.example</code> do{' '}
-        <code>.env.local</code>, doplňte klíč z Clerku a spusťte aplikaci znovu.
-      </Message>
     )}
   </StrictMode>,
 )

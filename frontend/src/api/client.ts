@@ -11,8 +11,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Undefined when a production build lacks the setting; a default there would send tokens to a wrong address. */
+export const apiBaseUrl = (): string | undefined =>
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8080' : undefined)
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+  const baseUrl = apiBaseUrl()
+  if (!baseUrl) throw new Error('VITE_API_BASE_URL is not set')
   let response: Response
   try {
     const token = await getToken()
@@ -23,7 +28,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     throw new ApiError(`${path}: no response`, undefined, cause)
   }
   if (!response.ok) throw new ApiError(`${path}: ${response.status}`, response.status)
-  return response.json()
+  if (response.status === 204) return undefined as T
+  try {
+    return await response.json()
+  } catch (cause) {
+    throw new ApiError(`${path}: unreadable response`, response.status, cause)
+  }
 }
 
 // Temporary: replace with the type from schema.d.ts once `npm run generate-api` exists (plan 001-04, step 2).
