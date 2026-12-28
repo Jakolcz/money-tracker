@@ -1,4 +1,22 @@
 quarkus:
+  http:
+    auth:
+      permission:
+        # A safety net: a resource that forgets @Authenticated is still closed.
+        api:
+          paths: /api/*
+          policy: authenticated
+    cors:
+      enabled: true
+      origins: ${CORS_ORIGINS:http://localhost:5173}
+      headers: authorization,content-type
+      # The token travels in a header, not in a cookie. Quarkus would send true if this were unset.
+      access-control-allow-credentials: false
+    filter:
+      api:
+        matches: /api/.*
+        header:
+          Cache-Control: no-store
   datasource:
     db-kind: postgresql
     db-version: "19"
@@ -13,6 +31,15 @@ quarkus:
   smallrye-openapi:
     store-schema-directory: target/openapi
 
+# Only tokens signed by this app's own Clerk instance are accepted. The default is the development instance;
+# both values are public. Production has no default, see below.
+mp:
+  jwt:
+    verify:
+      issuer: ${CLERK_ISSUER:https://adequate-barnacle-3003.clerk.accounts.dev}
+      publickey:
+        location: ${CLERK_JWKS_URL:https://adequate-barnacle-3003.clerk.accounts.dev/.well-known/jwks.json}
+
 # The test datasource stays unset, so that Dev Services start a throwaway database.
 "%dev":
   quarkus:
@@ -24,9 +51,24 @@ quarkus:
 
 "%prod":
   quarkus:
+    http:
+      auth:
+        permission:
+          # The OpenAPI document and other Quarkus pages are for development only.
+          quarkus-pages:
+            paths: /q/*
+            policy: deny
+      cors:
+        origins: ${CORS_ORIGINS}
     datasource:
       username: ${DB_USERNAME}
       password: ${DB_PASSWORD}
       jdbc:
         url: ${DB_URL}
         max-size: 5
+  mp:
+    jwt:
+      verify:
+        issuer: ${CLERK_ISSUER}
+        publickey:
+          location: ${CLERK_JWKS_URL}
