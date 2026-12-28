@@ -1,6 +1,6 @@
 # 005-01 History API
 
-- **Status:** Planned
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -45,7 +45,7 @@ returns the whole history, as in the budget and the portfolio.
 | `GET /api/history` | | 200 history |
 | `PUT /api/snapshots/today` | | 200 history; 409 when the portfolio is empty or has no total because a rate is missing |
 | `PUT /api/snapshots/{date}` | `total` | 200 history; adds the row or corrects it |
-| `DELETE /api/snapshots/{date}` | | 200 history; 404 when there is none |
+| `DELETE /api/snapshots/{date}` | | 200 history; 404 when there is none; also for a future date |
 | `PUT /api/goal` | `amount`, `targetDate` | 200 history |
 | `DELETE /api/goal` | | 200 history, also when there was none |
 
@@ -74,20 +74,42 @@ The example assumes that today is 2026-12-28.
 - `goal` is null when none is set. `progressPercent` and `missing` are null without snapshots. `progressPercent` is rounded
   down, so that 100 means reached, and can be above 100. `missing` is never below 0. `daysLeft` is negative after the date.
 - Percentages have two decimals. Except where null is mentioned, every field is always present.
-- 400 for: a malformed or future date, a date before year 1, a `total` below 0, an `amount` not above 0, either of them with
-  more than 2 decimals or 12 digits before them, a `targetDate` before today.
+- 400 for: a malformed date, one outside the years 1 to 9999, a future date in `PUT`, a `total` below 0, an `amount` not
+  above 0, either of them with more than 2 decimals or 12 digits before them, a `targetDate` before today or after the
+  year 9999. `DELETE` takes a future date, so that a typing error from the import can be removed.
 
 ## Steps
 
-1. [ ] Write the calculations as pure functions → verify: unit tests for no snapshot, one snapshot, a previous
+1. [x] Write the calculations as pure functions → verify: unit tests for no snapshot, one snapshot, a previous
    total of 0, a goal already reached and a goal date in the past
-2. [ ] `GET /history`: snapshots with change and change %, the summary, and the goal's progress
-3. [ ] `PUT /snapshots/today` takes the total and the totals per type from one call to the portfolio feature, never from
+2. [x] `GET /history`: snapshots with change and change %, the summary, and the goal's progress
+3. [x] `PUT /snapshots/today` takes the total and the totals per type from one call to the portfolio feature, never from
    the request. That call replaces `PortfolioService.total` → verify: a second call on the same day overwrites, and types
    that are gone disappear; the parts add up to the total; both cases of the 409
-4. [ ] `PUT` and `DELETE /snapshots/{date}` by hand → verify: a test for every rule in the contract
-5. [ ] `PUT` and `DELETE /goal`
-6. [ ] Two saves on the same day at the same time → verify: one row, no 500, types of one of them
-7. [ ] Test every endpoint as a second user → verify: the other user's rows never appear or change
-8. [ ] Test just after midnight in Prague, while it is still the previous day in UTC
+4. [x] `PUT` and `DELETE /snapshots/{date}` by hand → verify: a test for every rule in the contract
+5. [x] `PUT` and `DELETE /goal`
+6. [x] Two saves on the same day at the same time → verify: one row, no 500, types of one of them
+7. [x] Test every endpoint as a second user → verify: the other user's rows never appear or change
+8. [x] Test just after midnight in Prague, while it is still the previous day in UTC
    → verify: the snapshot gets the Prague date
+
+## Notes
+
+- Two things were added to the contract. No date can be after the year 9999: it would not be `yyyy-MM-dd`, and the
+  largest years do not fit into the database, not even when only looking for them. And `DELETE` takes a future date. The
+  import writes straight into the tables, and a row in the future would stay the latest one and spoil the summary and
+  the goal.
+- Every change takes the same lock per owner as a change of the portfolio. Saves of one day therefore wait for each
+  other, and a snapshot also waits for a change of the portfolio that is being saved, and contains it. The query is only
+  in `PortfolioRepository.lock`; the history reaches it through `PortfolioService.lock`.
+- `PortfolioService.total` returns a `PortfolioTotal`: the total and the totals per type, all from the one answer that the
+  screen shows. It is still empty when a rate is missing. For an empty portfolio it has no types, and the 409 comes from
+  the history.
+- The time comes from a `Clock` bean, so tests can set it. The history is the only user so far; the portfolio still asks
+  the system.
+- The snapshots and their types are read by one query, however many there are, and the goal by a second one.
+- A typed total comes back from the write as it was typed (`20`) and from the next read with two decimals (`20.00`). In
+  JSON it is the same number.
+- Broken on purpose, and a test failed for each: the four owner filters of the history and the one of the portfolio, both
+  409 rules, a type total that does not fit the total, types left from an earlier save, the lock, Prague time (replaced by
+  UTC and by a fixed offset), both roundings, the limit for exponents, and the types loaded by a query per snapshot.

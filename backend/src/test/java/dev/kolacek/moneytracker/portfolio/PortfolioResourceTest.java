@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.kolacek.moneytracker.Parallel;
@@ -18,6 +19,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.Response;
 import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import java.math.BigDecimal;
@@ -27,6 +29,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,6 +61,9 @@ class PortfolioResourceTest {
 
     @Inject
     PortfolioService service;
+
+    @Inject
+    PortfolioRepository items;
 
     /** The rates are shared by all users, so by all tests as well. */
     @BeforeEach
@@ -546,6 +553,40 @@ class PortfolioResourceTest {
                         .path("types[0].items.count { it.name == 'Změněno' }")));
     }
 
+    /** The history has to take the same lock. Otherwise a snapshot could miss a change that is being saved. */
+    @Test
+    void aSnapshotWaitsForAChangeOfThePortfolioAndContainsIt() throws Exception {
+        addItem(owner, FUND);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<Response> snapshot = QuarkusTransaction.requiringNew().call(() -> {
+                items.lock(owner);
+                PortfolioItem item = new PortfolioItem();
+                item.setOwnerId(owner);
+                item.apply(new PortfolioItemRequest(PortfolioType.CASH, "a", Currency.CZK, BigDecimal.ONE, null));
+                items.persistAndFlush(item);
+
+                Future<Response> saving = executor.submit(() -> as(owner).put("/api/snapshots/today"));
+                while (!saving.isDone() && requestsWaitingForALock() == 0) {
+                    Thread.sleep(10);
+                }
+                assertFalse(saving.isDone(), "saved without waiting");
+                return saving;
+            });
+            snapshot.get()
+                    .then()
+                    .statusCode(200)
+                    .body("snapshots.total", contains(10001f))
+                    .body("snapshots[0].types.type", contains("STOCKS", "CASH"));
+        }
+    }
+
+    private long requestsWaitingForALock() {
+        return items.getEntityManager()
+                .createNativeQuery(
+                        "select count(*) from pg_locks where locktype = 'advisory' and not granted", Long.class)
+                .getSingleResult();
+    }
+
     private static List<Integer> onceThen(int first, int others) {
         return IntStream.range(0, Parallel.COUNT)
                 .mapToObj(i -> i == 0 ? first : others)
@@ -580,7 +621,7 @@ class PortfolioResourceTest {
     }
 
     private Optional<BigDecimal> total() {
-        return QuarkusTransaction.requiringNew().call(() -> service.total(owner));
+        return QuarkusTransaction.requiringNew().call(() -> service.total(owner)).map(PortfolioTotal::czk);
     }
 
     private static LocalDate today() {

@@ -1,7 +1,7 @@
 package dev.kolacek.moneytracker.portfolio;
 
 /** In the order of the screen. */
-enum PortfolioType {
+public enum PortfolioType {
     STOCKS,
     CRYPTO,
     REAL_ESTATE,
