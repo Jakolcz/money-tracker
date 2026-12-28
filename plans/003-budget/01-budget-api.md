@@ -1,6 +1,6 @@
 # 003-01 Budget API
 
-- **Status:** Planned
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -75,14 +75,31 @@ The screen (003-02) is built against this at the same time, so a change here nee
 
 ## Steps
 
-1. [ ] Write the calculations as pure functions on records → verify: unit tests for a one-off line, a weekly
+1. [x] Write the calculations as pure functions on records → verify: unit tests for a one-off line, a weekly
    line, a paid line, `weeks_left` 0, an unpaid income line and a missing balance
-2. [ ] Add entities and a repository whose methods all take `ownerId`
-3. [ ] `GET /budgets/template` creates an empty template on first use. `GET /budgets/{yyyy-MM}` returns 404 for a
+2. [x] Add entities and a repository whose methods all take `ownerId`
+3. [x] `GET /budgets/template` creates an empty template on first use. `GET /budgets/{yyyy-MM}` returns 404 for a
    month that does not exist → verify: two first calls at the same time leave one template
-4. [ ] `POST /budgets/{yyyy-MM}` copies the template's lines and weeks, with everything unpaid,
+4. [x] `POST /budgets/{yyyy-MM}` copies the template's lines and weeks, with everything unpaid,
    `weeks_left = weeks` and no balance → verify: a second call returns 409; later template edits do not
    change the month
-5. [ ] `PUT /budgets/{key}` and the line endpoints, as in the contract below → verify: a test for every rule in it
-6. [ ] `GET /budgets` lists the caller's months, newest first
-7. [ ] Test every endpoint as a second user → verify: 404 for ids, own empty list for `GET /budgets`
+5. [x] `PUT /budgets/{key}` and the line endpoints, as in the contract below → verify: a test for every rule in it
+6. [x] `GET /budgets` lists the caller's months, newest first
+7. [x] Test every endpoint as a second user → verify: 404 for ids, own empty list for `GET /budgets`
+
+## Notes
+
+- The template is created by whichever request needs it first, not only by `GET`: also by its `PUT`, by adding a
+  line to it, and by creating a month. A new user can therefore start with a month, which is then empty.
+- Both inserts into `budget` use `on conflict do nothing`. The second of two parallel requests waits for the first
+  and then finds the row, so nothing has to recover from a failed transaction.
+- Two parallel deletes of one line would end in a 500 from Hibernate, so a line is locked while it is changed. The
+  second delete answers 404.
+- A missing `name`, `amount`, `weekly`, `paid`, `weeks` or `weeksLeft` is a 400, so that a forgotten `paid` does not
+  untick a line. A missing `balance` or `note` counts as null.
+- The year `0000` is refused as a malformed key. Postgres has no year 0, and the month came back as `0001-01`.
+- In the OpenAPI file `balance`, `leftAfterPayments` and `note` of a budget are required and nullable: the answer
+  always contains them, and the TypeScript type is `number | null` instead of an optional field.
+- `@ResponseStatus(201)` alone is not enough: the OpenAPI file would still say 200. `@APIResponseSchema` adds it.
+- Hibernate's schema check wants `short` for a `smallint` column and refuses to start with `int`.
+- Each owner filter, the lock and both `on conflict` clauses were removed one at a time; the tests failed every time.
