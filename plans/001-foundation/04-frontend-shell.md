@@ -1,6 +1,6 @@
 # 001-04 Frontend shell
 
-- **Status:** In Progress
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -20,7 +20,7 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
 3. [x] Write `src/api/client.ts`: one typed `fetch` wrapper that adds the Clerk token, parses JSON and
    throws an error carrying the status. Base URL from `VITE_API_BASE_URL`
    → verify: unit tests for the token header, a 4xx and a network failure
-4. [ ] Build the layout: header, account button, navigation to Rozpočet (`/`), Portfolio (`/portfolio`) and
+4. [x] Build the layout: header, account button, navigation to Rozpočet (`/`), Portfolio (`/portfolio`) and
    Vývoj (`/vyvoj`); a bottom bar on phones. Signed-out visitors see sign-in and the waitlist form
    → verify: signed in, the page shows the id from `/api/me`; checked at 375 px width
 5. [x] Add `.github/workflows/frontend-ci.yml`: build the backend's OpenAPI file, run `generate-api`,
@@ -28,7 +28,7 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
    Name the job "Frontend checks" and run it on every pull request, without a path filter
    ([001-05](05-repo-safeguards.md) explains why)
    → verify: an API change without regenerated types turns CI red
-6. [ ] Manual, after the merge: add "Frontend checks" to the required checks in the `main` ruleset, and
+6. [x] Manual, after the merge: add "Frontend checks" to the required checks in the `main` ruleset, and
    JavaScript/TypeScript to CodeQL → verify: the check shows as required and the first scan finishes
 7. [x] Add `npm` for `/frontend` to Dependabot, ignoring major versions of TypeScript, with three groups:
    `react` (`react`, `react-dom`, `@types/react*`), `tailwind` (`tailwindcss`, `@tailwindcss/*`) and
@@ -43,10 +43,9 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
 - Step 5 was proved locally with the commands CI runs: after a new field in the response record, `git diff
   --exit-code` failed; after undoing it, it passed.
 - GitHub checks `dependabot.yml` on the pull request, and it passed there.
-- Step 4 is built. The signed-in pages were checked at 375 px and 1280 px, also with the keyboard only, with a
-  stub in place of Clerk and the API. The sign-in and waitlist forms and the links between them were checked
-  with the real Clerk development instance. Still open: a real sign-in, which shows the id from the real
-  `/api/me`, the return to the opened address and the Czech labels of the account button.
+- Step 4 was checked with a stub at 375 px and 1280 px, also with the keyboard only, and with a real sign-in on
+  2026-12-28: it returned to the opened address, showed the id from `/api/me`, and the account button has its
+  Czech label.
 - The API client uses the standalone `getToken` from `@clerk/react`, so callers do not pass a token around.
 - `strict` is set in both `tsconfig` files. The Vite template leaves it out because TypeScript 6 and later turn
   it on by default; 5.x does not.

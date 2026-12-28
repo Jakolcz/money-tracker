@@ -12,7 +12,7 @@ Never commit real amounts, names of the owner's accounts or brokers, the spreads
 or secrets. This covers tests, seed data, docs, plans, commit messages and screenshots. Use invented
 round numbers. Files with real data go in `private/`, which is git-ignored.
 
-## Layout (after plan 001)
+## Layout
 
     backend/    Quarkus REST API
     frontend/   React app (Vite), static files on Cloudflare
@@ -104,6 +104,9 @@ Non-trivial work gets a plan. The index is [plans/INDEX.md](plans/INDEX.md).
 
 The frontend deploys itself on every push to `main`; the backend is deployed by hand. When a change
 needs both, **deploy the backend first**, then push the frontend.
+
+`main` takes changes only through a pull request with green "Backend tests" and "Frontend checks". Both are
+matched by job name, so renaming a job means changing the ruleset on GitHub.
 
 ## Keeping this file useful
 
