@@ -5,7 +5,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 @ApplicationScoped
-class RateRepository implements PanacheRepositoryBase<Rate, Currency> {
+public class RateRepository implements PanacheRepositoryBase<Rate, Currency> {
 
     /**
      * One statement, so that several running instances cannot replace a newer rate with an older one. The same time

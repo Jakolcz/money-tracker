@@ -1,6 +1,7 @@
 package dev.kolacek.moneytracker.rate;
 
-enum Currency {
+public enum Currency {
+    CZK,
     EUR,
     BTC
 }

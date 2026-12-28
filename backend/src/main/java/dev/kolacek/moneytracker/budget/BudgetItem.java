@@ -1,5 +1,6 @@
 package dev.kolacek.moneytracker.budget;
 
+import dev.kolacek.moneytracker.UserText;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
@@ -34,6 +35,6 @@ class BudgetItem {
         amount = request.amount();
         weekly = request.weekly();
         paid = request.paid();
-        note = request.note() == null || request.note().matches(BudgetItemRequest.BLANK) ? null : request.note();
+        note = UserText.blankToNull(request.note());
     }
 }

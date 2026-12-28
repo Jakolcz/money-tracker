@@ -1,5 +1,6 @@
 package dev.kolacek.moneytracker.budget;
 
+import dev.kolacek.moneytracker.UserText;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -10,16 +11,9 @@ import java.math.BigDecimal;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 record BudgetItemRequest(
-        @NotNull @Size(max = 100) @Pattern(regexp = NO_NUL) @Pattern(regexp = "(?s)(?!" + BLANK + "\\z).*") String name,
+        @NotNull @Size(max = 100) @Pattern(regexp = UserText.NO_NUL) @Pattern(regexp = UserText.NOT_BLANK) String name,
         @NotNull @Digits(integer = 12, fraction = 2) @DecimalMin(BudgetRequest.MIN) @DecimalMax(BudgetRequest.MAX)
                 BigDecimal amount,
         @NotNull Boolean weekly,
         @NotNull Boolean paid,
-        @Schema(nullable = true) @Size(max = 500) @Pattern(regexp = NO_NUL) String note) {
-
-    /** Only characters that show nothing: also non-breaking and zero-width spaces, unlike {@link String#isBlank()}. */
-    static final String BLANK = "[\\p{IsWhite_Space}\\p{Cc}\\p{Cf}]*";
-
-    /** Postgres cannot store this character. */
-    private static final String NO_NUL = "[^\\x00]*";
-}
+        @Schema(nullable = true) @Size(max = 500) @Pattern(regexp = UserText.NO_NUL) String note) {}
