@@ -47,9 +47,11 @@ class PortfolioLineTest {
     }
 
     @Test
-    void halfAHellerIsRoundedUp() {
+    void halvesAreRoundedUp() {
         assertAmount("0.01", line(Currency.EUR, "0.0002").value(RATES));
         assertAmount("0", line(Currency.EUR, "0.00019999").value(RATES));
+        assertAmount("0.13", line(Currency.EUR, "0", bought("1", "8")).averagePrice());
+        assertEquals(new BigDecimal("0.3"), share("1", "400"));
     }
 
     @Test

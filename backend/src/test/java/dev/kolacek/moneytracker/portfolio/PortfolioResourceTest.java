@@ -398,11 +398,12 @@ class PortfolioResourceTest {
         Stream<String> czk = Stream.of("0", "-1", "0.001", "1.001", "1000000000000", "1e2147483647", "1e-2147483647")
                 .map(value -> purchase("2026-11-02", value, "1"));
         Stream<String> quantity = Stream.of(
-                        "0", "-1", "0.000000001", "10000000000", "1e2147483647", "12e2147483646", "1e-2147483647",
-                        "\"1\"")
+                        "0", "-1", "0.000000001", "1.000000001", "10000000000", "1e2147483647", "12e2147483646",
+                        "1e-2147483647", "\"1\"")
                 .map(value -> purchase("2026-11-02", "1", value));
         Stream<String> date = Stream.of(
-                        "2026-02-30", "02.11.2026", "", "0000-01-01", "-4800-01-01", "+999999999-12-31")
+                        "2026-02-30", "02.11.2026", "", "0000-01-01", "-4800-01-01", "+999999999-12-31",
+                        "2026-11-02T23:30:00Z", "2026-11-02T10:00")
                 .map(value -> purchase(value, "1", "1"));
         return Stream.of(
                         czk,
@@ -476,6 +477,20 @@ class PortfolioResourceTest {
         assertEquals(
                 onceThen(200, 404),
                 Parallel.run(i -> as(owner).delete("/api/purchases/" + id).statusCode()));
+    }
+
+    @RepeatedTest(5)
+    void deletingPurchasesInParallelAnswersWithTheCurrentPortfolio() {
+        String id = addItem(owner, EUROS);
+        // One more than is deleted, so that the numbers left are again 1 to COUNT.
+        addPurchase(owner, id, PURCHASE);
+        List<String> ids = IntStream.range(0, Parallel.COUNT)
+                .mapToObj(i -> addPurchase(owner, id, PURCHASE))
+                .toList();
+        assertEquals(
+                ONE_TO_COUNT,
+                Parallel.run(i ->
+                        as(owner).delete("/api/purchases/" + ids.get(i)).path("types[0].items[0].purchases.size()")));
     }
 
     /** Whichever comes first wins, and the other one gets a 409. */

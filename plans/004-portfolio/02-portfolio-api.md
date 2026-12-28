@@ -98,8 +98,9 @@ returns the whole portfolio, purchases included, as the budget does.
 
 ## Notes
 
-- The contract is unchanged. Three things that it leaves open are a 400 as well, because the database could not store
-  them: `czk` with more than 12 digits before the decimal point, `quantity` with more than 10, and a date before year 1.
+- The contract is unchanged. Some things that it leaves open are a 400 as well. The database could not store `czk` with
+  more than 12 digits before the decimal point, `quantity` with more than 10, and a date before year 1. A purchase date
+  with a time was cut to its date, which can be a different day than in Prague.
 - A portfolio has no row of its own that a change could lock. Every change first takes an advisory lock of Postgres for
   its owner and holds it until the end of the transaction. Changes of one portfolio therefore wait for each other: a
   currency cannot change while a purchase is being added, the second of two deletes answers 404, and every answer
