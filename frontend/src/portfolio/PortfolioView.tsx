@@ -115,7 +115,7 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
       {portfolio.total === null && (
         <p className="mt-4 rounded border border-neutral-400 p-3 wrap-anywhere">
           Bez kurzu {missingRates} nemají hodnotu řádky: {withoutValue.map((line) => line.name).join(', ')}. Součet bez
-          nich by byl špatně, proto tu není. Server stahuje kurzy sám každou hodinu, takže stačí přijít později. Částky
+          nich by byl špatně, proto tu není. Server stahuje kurzy sám několikrát za hodinu, takže stačí přijít později. Částky
           můžete upravovat i teď.
         </p>
       )}

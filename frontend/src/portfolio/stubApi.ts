@@ -1,7 +1,7 @@
 import type { Currency } from '../amount.ts'
-import type { Line, LineRequest, LineType, Portfolio, Purchase, PurchaseRequest, Rate } from './api.ts'
+import type { Line, LineRequest, LineType, Portfolio, PurchaseRequest, Rate } from './api.ts'
 
-export type StoredLine = LineRequest & { id: string; purchases: Purchase[] }
+export type StoredLine = Omit<Line, 'quantity' | 'value' | 'averagePrice'>
 
 const TYPES: LineType[] = ['STOCKS', 'CRYPTO', 'REAL_ESTATE', 'CASH', 'BONDS']
 const CURRENCIES: Currency[] = ['CZK', 'EUR', 'BTC']

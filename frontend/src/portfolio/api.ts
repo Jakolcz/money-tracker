@@ -1,32 +1,16 @@
-import type { Currency } from '../amount.ts'
 import { apiWrite } from '../api/client.ts'
+import type { components } from '../api/schema.d.ts'
 
-// Temporary: written by hand from the contract in plans/004-portfolio/02-portfolio-api.md. Once the API is merged,
-// these six types come from src/api/schema.d.ts.
-export type LineType = 'STOCKS' | 'CRYPTO' | 'REAL_ESTATE' | 'CASH' | 'BONDS'
-export type LineRequest = { type: LineType; name: string; currency: Currency; amount: number; note: string | null }
-export type PurchaseRequest = { date: string; czk: number; quantity: number }
-export type Purchase = PurchaseRequest & { id: string }
-export type Rate = { currency: Currency; czk: number; validAt: string }
-export type Portfolio = {
-  total: number | null
-  types: {
-    type: LineType
-    total: number | null
-    share: number | null
-    items: (Omit<LineRequest, 'type'> & {
-      id: string
-      quantity: number
-      value: number | null
-      averagePrice: number | null
-      purchases: Purchase[]
-    })[]
-  }[]
-  rates: Rate[]
-}
+type Schemas = components['schemas']
+export type LineType = Schemas['PortfolioType']
+export type LineRequest = Schemas['PortfolioItemRequest']
+export type PurchaseRequest = Schemas['PurchaseRequest']
+export type Purchase = Schemas['PurchaseResponse']
+export type Rate = Schemas['RateResponse']
+export type Portfolio = Schemas['PortfolioResponse']
 
 /** A line together with its type, which the API gives only for the whole group. */
-export type Line = Portfolio['types'][number]['items'][number] & { type: LineType }
+export type Line = Schemas['PortfolioItemResponse'] & { type: LineType }
 
 export const linesOf = ({ types }: Portfolio): Line[] =>
   types.flatMap(({ type, items }) => items.map((item) => ({ ...item, type })))

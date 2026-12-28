@@ -1,6 +1,6 @@
 # 004-03 Portfolio screen
 
-- **Status:** In Progress
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -27,13 +27,17 @@ fields, the same handling of errors, of unsaved text and of an old tab.
 6. [x] Share of each type as a bar next to its subtotal, in plain CSS. It replaces the pie chart from the spreadsheet; five
    bars are easier to compare on a phone, and no chart library is needed before 005
    → verify: readable at 375 px and without telling colours apart
-7. [ ] Replace the hand-written types in `src/portfolio/api.ts` with the generated ones, and go through steps 1 to 6
+7. [x] Replace the hand-written types in `src/portfolio/api.ts` with the generated ones, and go through steps 1 to 6
    again with the real backend
 
 ## Notes
 
-- Steps 1 to 6 were checked against an in-memory stub of the contract, `src/portfolio/stubApi.ts`, in tests and in a
-  browser at 320 px, 375 px and desktop width. A real phone and a real screen reader were not tried.
+- Everything was checked against the real backend with locally signed tokens, on a throwaway database, at 320, 375 and
+  1280 px: a new user's first lines, ten amounts in a row with the backend stopped in the middle, purchases, changes of
+  type and currency, changes from a second device, and the state before the first rates. Total, subtotals, shares and
+  average prices of 11 lines matched a separate calculation. The sign-in was stubbed. A real phone and a real screen
+  reader were not tried.
+- Tests use an in-memory stub of the contract, `src/portfolio/stubApi.ts`.
 - The parts shared with the budget are in `src/editing`: number fields, forms, adding, the queue with its reloading, and
   the question before leaving. Tests share `src/testScreen.tsx`.
 - Amounts are open fields, so there is nothing to switch on before typing. Enter or ✓ sends it and moves the focus

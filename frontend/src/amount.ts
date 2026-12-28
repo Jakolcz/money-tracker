@@ -1,4 +1,6 @@
-export type Currency = 'CZK' | 'EUR' | 'BTC'
+import type { components } from './api/schema.d.ts'
+
+export type Currency = components['schemas']['Currency']
 
 const plain = new Intl.NumberFormat('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const exact = new Intl.NumberFormat('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 8 })
