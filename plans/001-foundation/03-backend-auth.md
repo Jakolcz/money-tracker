@@ -1,6 +1,6 @@
 # 001-03 Sign-in on the backend
 
-- **Status:** In Progress
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -10,7 +10,7 @@
 
 ## Steps
 
-1. [ ] **Manual:** create a new Clerk application "money-tracker", separate from any other. Enable Google
+1. [x] **Manual:** create a new Clerk application "money-tracker", separate from any other. Enable Google
    and e-mail code, disable passwords, switch sign-up to waitlist mode
    → verify: a new address can only join the waitlist
 2. [x] Add `quarkus-smallrye-jwt` and the test dependencies `quarkus-test-security` and
@@ -26,13 +26,16 @@
    → verify: the header is present in the test from step 3
 6. [x] Use the new development instance as the default issuer in `application.yaml`
    → verify: in `quarkus:dev`, a made-up token with the instance's issuer and key id gets 401
-7. [ ] Sign in through the frontend (001-04) → verify: the real token gets 200 from `/api/me`
+7. [x] Sign in through the frontend (001-04) → verify: the real token gets 200 from `/api/me`
 
 ## Notes
 
 - No roles and no user table. A valid token from this Clerk instance is the permission.
 - Tests set `sub` explicitly, otherwise `getSubject()` returns null.
-- Step 1 is partly done: the development instance exists, but its sign-up mode and sign-in methods are not set yet.
+- The development instance also has "Allow users to delete their account" turned off. Data is keyed by the Clerk
+  user id, so deleting the account would orphan it for good.
+- Step 7 was done with a real account on 2026-12-28: waitlist, invitation, Google sign-in, and `/api/me` returned
+  the id.
 - The development instance is the default for every profile and `%prod` overrides it without a default. The
   YAML config does not understand a combined `%{dev,test}` key.
 - `@TestSecurity` skips the real token check, so `TokenTest` sends tokens signed with a key generated for the run.
