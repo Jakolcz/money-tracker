@@ -14,7 +14,7 @@ round numbers. Files with real data go in `private/`, which is git-ignored.
 
 ## Current state
 
-`src/` is a 2025 prototype (reactive, Qute pages, Liquibase, own passwords). **Do not extend it**;
+`backend/src/` is a 2025 prototype (reactive, Qute pages, Liquibase, own passwords). **Do not extend it**;
 [plan 001](plans/001-foundation/MASTER-PLAN.md) replaces it. Its registration form lets anyone pick the
 ADMIN role, so never deploy it. Delete this section when plan 001 is done.
 
@@ -32,8 +32,8 @@ mind the differences listed below.
 
 ## Commands
 
-Backend (in `backend/`; the repo root until plan 001-01 is done). Needs JDK 25 in `JAVA_HOME`; the
-`java` on `PATH` may be older. Tests need Docker running.
+Backend (in `backend/`). Needs JDK 25 in `JAVA_HOME`; the `java` on `PATH` may be older. Tests need
+Docker running.
 
     ./mvnw quarkus:dev                  # API on :8080
     ./mvnw test                         # all tests
