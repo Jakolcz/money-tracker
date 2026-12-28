@@ -1,6 +1,10 @@
 package dev.kolacek.moneytracker;
 
+import static io.restassured.RestAssured.given;
+
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
+import io.restassured.http.ContentType;
+import io.restassured.specification.RequestSpecification;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -24,6 +28,11 @@ public final class TestTokens {
     static final int VALID = 5;
 
     private TestTokens() {}
+
+    /** A JSON request of this user. */
+    public static RequestSpecification as(String userId) {
+        return given().auth().oauth2(forUser(userId)).contentType(ContentType.JSON).when();
+    }
 
     public static String forUser(String userId) {
         try {

@@ -13,7 +13,7 @@ import lombok.Setter;
 @Entity
 @Getter
 @Setter
-class Rate {
+public class Rate {
 
     @Id
     @Enumerated(EnumType.STRING)

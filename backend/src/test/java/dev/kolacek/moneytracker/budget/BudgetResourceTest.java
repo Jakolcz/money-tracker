@@ -1,6 +1,6 @@
 package dev.kolacek.moneytracker.budget;
 
-import static io.restassured.RestAssured.given;
+import static dev.kolacek.moneytracker.TestTokens.as;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
@@ -14,9 +14,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
-import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
-import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
 import java.util.Collections;
 import java.util.List;
@@ -436,10 +434,6 @@ class BudgetResourceTest {
 
     private String rawBalance() {
         return get(owner, "2027-01").extract().asString().replaceAll(".*\"balance\":([^,]*),.*", "$1");
-    }
-
-    private static RequestSpecification as(String user) {
-        return given().auth().oauth2(TestTokens.forUser(user)).contentType(ContentType.JSON).when();
     }
 
     private static ValidatableResponse get(String user, String key) {

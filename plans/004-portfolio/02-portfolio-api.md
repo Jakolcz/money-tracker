@@ -1,6 +1,6 @@
 # 004-02 Portfolio API
 
-- **Status:** Planned
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -85,13 +85,30 @@ returns the whole portfolio, purchases included, as the budget does.
 
 ## Steps
 
-1. [ ] Write the valuation as pure functions → verify: unit tests for a CZK line, a EUR line with purchases, a BTC
+1. [x] Write the valuation as pure functions → verify: unit tests for a CZK line, a EUR line with purchases, a BTC
    line with both, average price, no purchases, and a missing rate (line without value, no total)
-2. [ ] `GET /portfolio` as in the contract → verify: shares add up to 100 % within rounding; the example from the
+2. [x] `GET /portfolio` as in the contract → verify: shares add up to 100 % within rounding; the example from the
    contract is a test
-3. [ ] Create, edit and delete lines → verify: changing the currency of a line that has purchases returns 409
-4. [ ] Add and delete purchases → verify: a test for every rule in the contract; adding a purchase and changing the
+3. [x] Create, edit and delete lines → verify: changing the currency of a line that has purchases returns 409
+4. [x] Add and delete purchases → verify: a test for every rule in the contract; adding a purchase and changing the
    currency at the same time cannot leave a CZK line with purchases
-5. [ ] Expose the total through one public method, for snapshots in 005
-6. [ ] Test every endpoint as a second user, including purchases reached through someone else's line
+5. [x] Expose the total through one public method, for snapshots in 005
+6. [x] Test every endpoint as a second user, including purchases reached through someone else's line
    → verify: 404
+
+## Notes
+
+- The contract is unchanged. Three things that it leaves open are a 400 as well, because the database could not store
+  them: `czk` with more than 12 digits before the decimal point, `quantity` with more than 10, and a date before year 1.
+- A portfolio has no row of its own that a change could lock. Every change first takes an advisory lock of Postgres for
+  its owner and holds it until the end of the transaction. Changes of one portfolio therefore wait for each other: a
+  currency cannot change while a purchase is being added, the second of two deletes answers 404, and every answer
+  contains what was saved before it.
+- Lines and purchases are read by one query, so an answer never mixes the state before and after another change.
+- The order in which lines were added comes from their ids (UUIDv7), so the table needs no column for it.
+- Jackson read `"type": 3` as the fourth type. Numbers for enums are now a 400 in the whole API.
+- The rules for typed texts moved from the budget to `UserText`, and `TestTokens.as(…)` makes a request of a user.
+- For snapshots there is `PortfolioService.total(ownerId)`, which is empty when a rate is missing. The largest possible
+  portfolio is bigger than `numeric(14, 2)`, the type of `snapshot.total_czk` in 005-01.
+- Each owner filter, the lock, both 409 checks, both orders and the missing-rate rule (a line left out of the total, and
+  counted as 0) were broken on purpose, and a test failed for each of them.
