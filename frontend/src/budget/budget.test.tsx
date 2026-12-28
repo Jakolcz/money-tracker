@@ -822,6 +822,14 @@ test('deleting a line or leaving with an open form says nothing about a lost lin
   expect(fetchMock.mock.calls.slice(calls).map(([url]) => url)).toEqual([expect.stringContaining('/template')])
 })
 
+test('a negative balance with a dot for thousands is refused with suggestions that stay negative', async () => {
+  await open('/')
+  await type('Zůstatek na účtu', '-12.500')
+  await submit('Zůstatek na účtu')
+  expect(alerts()).toEqual([expect.stringContaining('Napište -12\u00a0500, nebo -12,5.')])
+  expect(writes()).toEqual([])
+})
+
 test('going back to the old balance while a new one is being saved is a change, too', async () => {
   await open('/')
   const saved = control('Zůstatek na účtu').value

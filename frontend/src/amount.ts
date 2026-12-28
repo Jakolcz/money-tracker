@@ -39,10 +39,13 @@ export function parseAmount(text: string, currency: Currency = 'CZK', maxDigits 
   const [, minus, spacedWhole, separator, decimals = ''] = match
   const whole = spacedWhole.replaceAll(' ', '')
   if (separator === '.' && decimals.length === 3 && Number(whole) > 0) {
-    const [thousands, tenths] = [Number(whole + decimals), Number(`${whole}.${decimals}`)].map((n) => short.format(n))
-    return {
-      error: `Není jasné, jestli tečka odděluje tisíce. Napište ${thousands}, nebo ${tenths} (bez čárky na klávesnici ${whole}.${decimals}0).`,
-    }
+    // Only numbers that this function accepts, and with the same sign.
+    const sign = minus && '-'
+    const thousands = sign + short.format(Number(whole + decimals))
+    const tenths = sign + short.format(Number(`${whole}.${decimals}`))
+    let other = `${tenths} (bez čárky na klávesnici ${sign}${whole}.${decimals}0)`
+    if (currency === 'CZK') other = decimals.endsWith('0') ? tenths : 'částku s nejvýš dvěma desetinnými místy'
+    return { error: `Není jasné, jestli tečka odděluje tisíce. Napište ${thousands}, nebo ${other}.` }
   }
   if (currency === 'CZK' && decimals.length > 2) return { error: 'Částka může mít nejvýš dvě desetinná místa.' }
   if (decimals.length > 8) return { error: 'Částka může mít nejvýš osm desetinných míst.' }

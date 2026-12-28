@@ -12,10 +12,23 @@ type Props = {
   ref?: Ref<HTMLParagraphElement>
 }
 
+/** Keeps a focused control clear of the bar, which grows with a long total or a message. */
+function reserveRoom(bar: HTMLDivElement) {
+  const { style } = document.documentElement
+  const observer = new ResizeObserver(() => {
+    style.scrollPaddingTop = `${bar.offsetHeight + 4}px`
+  })
+  observer.observe(bar)
+  return () => {
+    observer.disconnect()
+    style.scrollPaddingTop = ''
+  }
+}
+
 /** The number a screen is about. Stays on top while the lines below it are edited. */
 export function TotalBar({ label, value, saving, note, children, ref }: Props) {
   return (
-    <div className="sticky top-0 z-10 -mx-4 mt-2 border-b border-neutral-200 bg-white px-4 pt-3 pb-1">
+    <div ref={reserveRoom} className="sticky top-0 z-10 -mx-4 mt-2 border-b border-neutral-200 bg-white px-4 pt-3 pb-1">
       <div className="flex justify-between gap-2">
         <span aria-hidden="true">{label}</span>
         {/* The delay keeps it from flashing when the answer is quick. */}

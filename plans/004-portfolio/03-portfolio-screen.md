@@ -57,5 +57,6 @@ fields, the same handling of errors, of unsaved text and of an old tab.
   end up in another field. The same goes for the budget.
 - The pencil waits until a save has ended, because the form would hide an amount that turned out not to be saved.
 - A rate older than 7 days is named in the bar on top. Over holidays it is a few days old at most.
+- The bar on top can grow, so the space kept free when scrolling to a field follows its height (`TotalBar`).
 - Numbers over 15 digits are refused, because JavaScript would change them. The database allows 18.
 - The suggested quantity has two decimals for EUR and eight for BTC. A quantity typed by hand stays.

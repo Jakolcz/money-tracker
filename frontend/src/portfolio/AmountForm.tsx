@@ -1,20 +1,23 @@
 import { type SubmitEvent, useId, useRef, useState } from 'react'
-import { formatQuantity, parseUnsigned, unitOf } from '../amount.ts'
+import { type Currency, formatQuantity, parseUnsigned, unitOf } from '../amount.ts'
 import { Button } from '../Button.tsx'
 import { AmountInput } from '../editing/AmountInput.tsx'
 import { ErrorNote } from '../editing/ErrorNote.tsx'
 import { isGone } from '../editing/useLineEditor.ts'
-import { saveErrorText } from '../errorText.ts'
+import { MessageError, saveErrorText } from '../errorText.ts'
 import type { Line } from './api.ts'
 
-/** Text typed over an amount. `sending` while it is on its way to the server. */
-export type Draft = { text: string; sending?: boolean }
+/**
+ * Text typed over an amount. `currency` is the one it was typed in; missing after a message about a change on another
+ * device, when the next try takes the line as it is. `sending` while it is on its way to the server.
+ */
+export type Draft = { text: string; currency?: Currency; sending?: boolean }
 
 type Props = {
   line: Line
   draft?: Draft
   onDraft: (change: (current?: Draft) => Draft | undefined) => void
-  onSave: (amount: number) => Promise<void>
+  onSave: (amount: number, currency: Currency) => Promise<void>
   /** Goes to the next line. */
   onNext: (input: HTMLInputElement) => void
   /** The line was deleted elsewhere. */
@@ -50,7 +53,7 @@ export function AmountForm({ line, draft, onDraft, onSave, onNext, onGone, onEdi
   function change(text: string) {
     // While another amount is being saved, the old one is a change again.
     const back = text === saved && sending === 0
-    onDraft(() => (back ? undefined : { text }))
+    onDraft((current) => (back ? undefined : { text, currency: current?.currency ?? line.currency }))
     if (back) setError(undefined)
   }
 
@@ -62,7 +65,8 @@ export function AmountForm({ line, draft, onDraft, onSave, onNext, onGone, onEdi
     setError(parsed.error)
     if (parsed.amount === undefined) return input.current!.focus()
 
-    const sent: Draft = { text: draft.text, sending: true }
+    const { text, currency = line.currency } = draft
+    const sent: Draft = { text, currency, sending: true }
     onDraft(() => sent)
     // Before any waiting, otherwise a phone closes its keyboard. A failure comes back to this line on its own.
     // Enter and the button both come as the button, but not the sending of all lines at once.
@@ -71,7 +75,7 @@ export function AmountForm({ line, draft, onDraft, onSave, onNext, onGone, onEdi
     const finish = (after?: Draft) => onDraft((current) => (current === sent ? after : current))
     setSending((n) => n + 1)
     try {
-      await onSave(parsed.amount)
+      await onSave(parsed.amount, currency)
       finish()
       setError(undefined)
     } catch (failure) {
@@ -79,7 +83,7 @@ export function AmountForm({ line, draft, onDraft, onSave, onNext, onGone, onEdi
         finish()
         onGone()
       } else {
-        finish({ text: draft.text })
+        finish(failure instanceof MessageError ? { text } : { text, currency })
         setError(saveErrorText(failure))
       }
     }

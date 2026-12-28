@@ -70,14 +70,22 @@ test.each(['-5', '−5', ' - 5'])('%j is refused where a minus makes no sense', 
 })
 
 test.each([
-  ['12.500', 'EUR', '12\u00a0500, nebo 12,5 ', '12.5000'],
-  ['1.234', 'BTC', '1\u00a0234, nebo 1,234 ', '1.2340'],
-  ['1 234.567', 'EUR', '1\u00a0234\u00a0567, nebo 1\u00a0234,567 ', '1234.5670'],
-  ['12.500', 'CZK', '12\u00a0500, nebo 12,5 ', '12.5000'],
-] as const)('a dot that may separate thousands is refused: %j in %s', (text, currency, choices, without) => {
-  const { error } = parseUnsigned(text, currency)
-  expect(error).toContain(choices)
-  expect(error).toContain(without)
+  ['12.500', 'EUR', '12\u00a0500, nebo 12,5 (bez čárky na klávesnici 12.5000)'],
+  ['1.234', 'BTC', '1\u00a0234, nebo 1,234 (bez čárky na klávesnici 1.2340)'],
+  ['1 234.567', 'EUR', '1\u00a0234\u00a0567, nebo 1\u00a0234,567 (bez čárky na klávesnici 1234.5670)'],
+  ['12.500', 'CZK', '12\u00a0500, nebo 12,5'],
+  ['1.234', 'CZK', '1\u00a0234, nebo částku s nejvýš dvěma desetinnými místy'],
+  ['-12.500', 'CZK', '-12\u00a0500, nebo -12,5'],
+  ['−12.500 Kč', 'CZK', '-12\u00a0500, nebo -12,5'],
+] as const)('a dot that may separate thousands is refused: %j in %s', (text, currency, choices) => {
+  const { error } = parseAmount(text, currency)
+  expect(error).toContain(`Napište ${choices}.`)
+
+  // Whatever is suggested can be typed, and never changes the sign.
+  const suggested = error!.split('Napište')[1].match(/-?\d[\d\u00a0]*(?:[.,]\d+)?/g)!
+  for (const suggestion of suggested) {
+    expect(Math.sign(parseAmount(suggestion, currency).amount!)).toBe(/^[-−]/.test(text) ? -1 : 1)
+  }
 })
 
 test.each([

@@ -430,7 +430,7 @@ test('an amount of a line that was deleted elsewhere says so, without taking the
   api.store.lines.shift()
   await submit('Fond, částka')
 
-  expect(alerts()).toEqual([expect.stringContaining('Řádek „Fond“ už na serveru není')])
+  expect(alerts()).toEqual([expect.stringContaining('Na serveru už chybí „Fond“.')])
   expect(document.activeElement).toBe(control('Mince, částka'))
   expect(note()).toBe('')
   expect(rows()).toHaveLength(4)
@@ -442,7 +442,7 @@ test('a typed amount whose line disappears with another answer is not lost silen
   api.store.lines.shift()
   await type('Mince, částka', '0,02')
   await submit('Mince, částka')
-  expect(alerts()).toEqual([expect.stringContaining('Řádek „Fond“ už na serveru není')])
+  expect(alerts()).toEqual([expect.stringContaining('Na serveru už chybí „Fond“.')])
   expect(note()).toBe('')
 })
 
@@ -497,6 +497,37 @@ test('an amount typed in one currency is not saved in another', async () => {
 
   await submit('Fond, částka v EUR')
   expect(stored('fund')?.amount).toBe(7000)
+})
+
+test('an amount is not saved in another currency even when the screen already shows it', async () => {
+  await open('/portfolio')
+  await type('Fond, částka', '70')
+  stored('fund')!.currency = 'EUR'
+  await comeBack()
+  await type('Mince, částka', '0,02')
+  await submit('Mince, částka')
+  await type('Fond, částka v EUR', '7000')
+  await submit('Fond, částka v EUR')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu')])
+  expect(stored('fund')?.amount).toBe(10000)
+
+  // Explained once is enough.
+  await submit('Fond, částka v EUR')
+  expect(stored('fund')?.amount).toBe(7000)
+  expect(alerts()).toEqual([])
+})
+
+test('an amount remembers its currency even after a failed save', async () => {
+  await open('/portfolio')
+  await type('Fond, částka', '7000')
+  fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await submit('Fond, částka')
+  stored('fund')!.currency = 'EUR'
+  await type('Mince, částka', '0,02')
+  await submit('Mince, částka')
+  await submit('Fond, částka v EUR')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu')])
+  expect(stored('fund')?.amount).toBe(10000)
 })
 
 test('while an amount is being saved, the pencil waits, so a failure stays visible', async () => {
@@ -583,12 +614,22 @@ test('the message about a line deleted elsewhere is in the bar on top and can be
   api.store.lines.pop()
   await submit('Mince, částka')
   const alert = document.querySelector('[role=alert]')
-  expect(alert?.textContent).toContain('Řádek „Mince“ už na serveru není')
+  expect(alert?.textContent).toContain('Na serveru už chybí „Mince“.')
   expect(alert?.closest('.sticky')).toBe(total()?.closest('.sticky'))
 
   await click('Skrýt zprávu')
   expect(alerts()).toEqual([])
   expect(document.activeElement).toBe(total())
+})
+
+test('every line deleted elsewhere is named, each once', async () => {
+  await open('/portfolio')
+  await type('Fond, částka', '11000')
+  await type('Mince, částka', '0,02')
+  api.store.lines = api.store.lines.filter(({ id }) => id === 'euro')
+  await submit('Fond, částka')
+  await settle()
+  expect(alerts()).toEqual(['⚠ Na serveru už chybí „Fond“, „Mince“.'])
 })
 
 test.each([

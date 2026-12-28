@@ -28,8 +28,8 @@ type Props = {
 export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Props) {
   /** What was typed over the amounts, by the id of the line. */
   const [drafts, setDrafts] = useState<Record<string, Draft | undefined>>({})
-  /** Name of a line that turned out to be deleted elsewhere. */
-  const [gone, setGone] = useState<string>()
+  /** Lines that turned out to be deleted elsewhere. */
+  const [gone, setGone] = useState<Line[]>([])
   const total = useRef<HTMLParagraphElement>(null)
   const list = useRef<HTMLUListElement>(null)
 
@@ -57,7 +57,7 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
   function onGone(line: Line) {
     // The row may be going away with the whole page.
     if (!total.current) return
-    setGone(line.name)
+    setGone((lines) => (lines.some(({ id }) => id === line.id) ? lines : [...lines, line]))
     if (mayMoveFocus(document.getElementById(line.id))) focusTotal()
     refresh().catch(() => {})
   }
@@ -95,18 +95,19 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
         saving={saving}
         note={note}
       >
-        {gone !== undefined && (
-          <div className="pb-1 text-sm">
-            <ErrorNote>Řádek „{gone}“ už na serveru není, nejspíš ho někdo smazal.</ErrorNote>
+        {gone.length > 0 && (
+          <div className="flex items-start justify-between gap-2 pb-1 text-sm wrap-anywhere">
+            <ErrorNote>Na serveru už chybí {gone.map(({ name }) => `„${name}“`).join(', ')}.</ErrorNote>
             <button
               type="button"
-              className="min-h-8 underline"
+              aria-label="Skrýt zprávu o chybějících řádcích"
+              className="min-h-7 shrink-0 underline"
               onClick={() => {
-                setGone(undefined)
+                setGone([])
                 focusTotal()
               }}
             >
-              Skrýt zprávu
+              Skrýt
             </button>
           </div>
         )}
