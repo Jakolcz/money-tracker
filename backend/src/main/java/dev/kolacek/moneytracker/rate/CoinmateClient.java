@@ -1,6 +1,7 @@
 package dev.kolacek.moneytracker.rate;
 
 import io.quarkus.rest.client.reactive.ClientQueryParam;
+import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import java.math.BigDecimal;
@@ -13,7 +14,7 @@ interface CoinmateClient {
     @GET
     @Path("/api/ticker")
     @ClientQueryParam(name = "currencyPair", value = "BTC_CZK")
-    Ticker bitcoin();
+    Uni<Ticker> bitcoin();
 
     record Ticker(boolean error, String errorMessage, Data data) {
 

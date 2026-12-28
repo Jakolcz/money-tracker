@@ -18,6 +18,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
@@ -25,11 +27,15 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+/** The time limit is for a call that never ends, which would otherwise hang the build. */
 @QuarkusTest
+@Timeout(10)
 class RateRefreshTest {
 
     private static final String CNB = sample("cnb.json");
@@ -143,7 +149,38 @@ class RateRefreshTest {
                 Arguments.of("web page", json("<html></html>")),
                 Arguments.of("broken connection", FakeSources.brokenConnection()),
                 Arguments.of("no answer", FakeSources.silence()),
-                Arguments.of("half an answer", FakeSources.halfAnAnswer()));
+                Arguments.of("half an answer", FakeSources.halfAnAnswer()),
+                Arguments.of("a drip without an end", FakeSources.drip()),
+                Arguments.of("a flood without an end", FakeSources.flood()));
+    }
+
+    /** Otherwise the rest of an endless answer would keep coming in and fill the memory. */
+    @Test
+    void hangsUpWhenTheTimeIsUp() throws Exception {
+        CompletableFuture<Void> hungUp = new CompletableFuture<>();
+        sources.coinmate(call -> {
+            call.response().closeHandler(closed -> hungUp.complete(null));
+            FakeSources.flood().handle(call);
+        });
+        refresh.bitcoin();
+        hungUp.get(1, TimeUnit.SECONDS);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<html></html>", "{\"rates\":[{\"validFor\":"})
+    void saysWhenTheAnswerIsNotJson(String body) {
+        sources.cnb(json(body));
+        String warning = refreshAll().getFirst();
+        assertTrue(warning.contains("cause: tools.jackson"), warning);
+    }
+
+    @Test
+    void warnsWhenASourceGoesBackInTime() {
+        store("2026-12-24T00:00:00Z", "20");
+        assertEquals(
+                List.of("WARN EUR rate of 2026-12-22T23:00:00Z is older than the stored one, which stays"),
+                refreshAll());
+        assertEquals("20.00000000 at 2026-12-24T00:00:00Z", stored(Currency.EUR));
     }
 
     @Test

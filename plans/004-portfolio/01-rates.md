@@ -45,8 +45,13 @@ create table rate (
 
 - In the test profile the scheduler is off and both addresses point at the test application itself, which plays the
   sources. A test therefore cannot reach the internet even by mistake.
-- The read timeout of the REST client ends with the first byte of the answer. An answer that stopped halfway hung for
-  ever, so the client also has an idle timeout, which has no setting and needs the class `IdleTimeout`.
+- Both are fetched every 15 minutes, not every hour. When the first fetch fails, EUR and BTC lines have no total until
+  the next one.
+- The read timeout of the REST client ends with the first byte of the answer, and Quarkus has no setting for a whole
+  call. An answer that stopped halfway hung for ever, and one without an end filled the memory. So the clients return
+  `Uni`, only for `RateRefresh` to give each call 5 seconds in total. When the time is up, the connection is closed.
+- A warning is also logged when an answer is older than the stored rate. A source that keeps sending exactly the stored
+  time is not noticed; the date of the rate shows it.
 - A rate valid more than an hour in the future is refused too. Because a newer rate is never replaced by an older one,
   a wrong time in one answer would otherwise block every later rate.
 - Prices are checked against the limits of the column before the division, which did not finish within 45 seconds for
@@ -55,4 +60,4 @@ create table rate (
 - The time of the EUR rate is midnight in Prague at the start of the day it is valid for.
 - The saved sample answers have the real structure and invented prices.
 - Checked by hand on 2026-12-28 in dev mode with an empty database: both rates were stored within two seconds of
-  the start.
+  the start; again after the change to `Uni`.

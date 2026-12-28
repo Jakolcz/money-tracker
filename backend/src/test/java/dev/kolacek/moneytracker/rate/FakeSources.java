@@ -1,6 +1,8 @@
 package dev.kolacek.moneytracker.rate;
 
 import io.vertx.core.Handler;
+import io.vertx.core.buffer.Buffer;
+import io.vertx.core.http.HttpServerResponse;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -49,10 +51,37 @@ class FakeSources {
     }
 
     static Handler<RoutingContext> halfAnAnswer() {
-        return call -> call.response()
-                .putHeader("Content-Type", "application/json")
-                .setChunked(true)
-                .write("{");
+        return call -> begin(call).write("{");
+    }
+
+    /** A little at a time, for ever. */
+    static Handler<RoutingContext> drip() {
+        return call -> {
+            HttpServerResponse response = begin(call);
+            call.vertx().setPeriodic(100, timer -> {
+                if (response.closed()) {
+                    call.vertx().cancelTimer(timer);
+                } else {
+                    response.write(" ");
+                }
+            });
+        };
+    }
+
+    /** As fast as possible, for ever. */
+    static Handler<RoutingContext> flood() {
+        return call -> flood(begin(call));
+    }
+
+    private static void flood(HttpServerResponse response) {
+        while (!response.closed() && !response.writeQueueFull()) {
+            response.write(Buffer.buffer(" ".repeat(10_000)));
+        }
+        response.drainHandler(ready -> flood(response));
+    }
+
+    private static HttpServerResponse begin(RoutingContext call) {
+        return call.response().putHeader("Content-Type", "application/json").setChunked(true);
     }
 
     static Handler<RoutingContext> brokenConnection() {
