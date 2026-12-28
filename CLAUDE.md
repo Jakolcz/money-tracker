@@ -31,7 +31,7 @@ Docker running.
 
     ./mvnw quarkus:dev                  # API on :8080
     ./mvnw test                         # all tests
-    ./mvnw test -Dtest=BudgetTest       # one class
+    ./mvnw test -Dtest=BudgetLineTest   # one class
     ./mvnw package -Dnative -Dquarkus.native.container-build=true
 
 Frontend (in `frontend/`). Before `generate-api`, run `./mvnw package -DskipTests` in `backend/`; it writes the
@@ -63,8 +63,15 @@ Dev database: `docker compose -f infra/compose.dev.yml up -d` (port 5433; qvak u
 - **"Today"** is `LocalDate.now(ZoneId.of("Europe/Prague"))`.
 - **DTOs are records.** Put `@NotNull` on response fields that are always present, otherwise the
   generated TypeScript types make every field optional.
+- **Answers with 201** need `@ResponseStatus(201)`, `@APIResponseSchema(value = …, responseCode = "201")` and
+  `@Produces(APPLICATION_JSON)` on the class. Without all three the generated types are wrong.
+- **After changing the API**, regenerate and commit `frontend/src/api/schema.d.ts` in the same pull request.
+- **Changes to a parent with children** lock the parent row first and load the children in a later query, as in
+  `BudgetRepository`. Otherwise parallel changes answer with outdated data.
+- **Tests with two users** send real signed tokens from `TestTokens.forUser(…)`.
 - **Entities**: Lombok `@Getter`/`@Setter` only, never `@Data`. Id is
   `@Id @UuidGenerator(style = UuidGenerator.Style.VERSION_7) UUID id`.
+  A `smallint` column needs `short`.
 - **Flyway owns the schema** (`db/migration/VN__name.sql`); Hibernate only validates. Never edit a
   merged migration.
 - **Postgres 19** in development, tests and production (qvak is on 18). Flyway's warning that 19 is newer
@@ -85,6 +92,10 @@ Quarkus 4 differences that catch out older knowledge:
   `Intl.NumberFormat('cs-CZ')`.
 - **API types are generated** into `src/api/schema.d.ts`, which is committed. After changing the API, run
   `generate-api` and commit the result; CI fails if it is stale.
+- **Amounts are typed without a sign**, with a Výdaj / Příjem choice. A minus is too easy to lose on a phone.
+- **Saving an edit** sends the changed fields on top of the freshest copy, one call at a time (`src/budget/api.ts`),
+  so that an old tab does not undo changes made on another device. Do not store typed text in the browser.
+- **Component tests** start with `// @vitest-environment happy-dom` and use a stub API, as in `src/budget`.
 - Tailwind utilities, no custom stylesheets beyond the theme. Must work on a phone.
 - Keep TypeScript on 5.x: `openapi-typescript` does not support newer versions.
 - Use `@clerk/react`; `@clerk/clerk-react` is deprecated.

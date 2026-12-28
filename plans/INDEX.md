@@ -13,7 +13,7 @@ Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in syn
 | [001-03 Sign-in on the backend](001-foundation/03-backend-auth.md) | Done | 001-02 | 2026-12-28 |
 | [001-04 Frontend shell](001-foundation/04-frontend-shell.md) | Done | 001-03 | 2026-12-28 |
 | [001-05 Repo safeguards](001-foundation/05-repo-safeguards.md) | Done | 001-01 | 2026-12-28 |
-| **[003 Budget](003-budget/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
+| **[003 Budget](003-budget/MASTER-PLAN.md)** | Done | 001 | 2026-12-28 |
 | [003-01 Budget API](003-budget/01-budget-api.md) | Done | 001-03 | 2026-12-28 |
 | [003-02 Budget screen](003-budget/02-budget-screen.md) | Done | 001-04, 003-01 | 2026-12-28 |
 | **[004 Portfolio](004-portfolio/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
