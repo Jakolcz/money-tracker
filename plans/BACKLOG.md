@@ -2,8 +2,7 @@
 
 Ideas that are not planned. When work starts on one, write a plan and remove it from here.
 
-- **Snapshot breakdown.** Store totals per type with every snapshot, for a chart of how the portfolio's
-  composition changed. It cannot be reconstructed later, so decide before regular use starts.
+- **Chart of the composition over time.** Snapshots store totals per type since plan 005; only the chart is missing.
 - **Reordering budget lines.** Lines keep the order they were added in.
 - **More currencies and coins.** Each needs a rate source and a change of the currency check in the database.
 - **Bank balance import.** Fill the budget balance and cash lines from the bank's API or export.

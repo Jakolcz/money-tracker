@@ -21,6 +21,13 @@ create table snapshot (
     unique (owner_id, date)
 );
 
+create table snapshot_type (
+    snapshot_id uuid not null references snapshot on delete cascade,
+    type        text not null check (type in ('STOCKS', 'CRYPTO', 'REAL_ESTATE', 'CASH', 'BONDS')),
+    total_czk   numeric(24, 2) not null,
+    primary key (snapshot_id, type)
+);
+
 create table goal (
     owner_id    text primary key,
     amount      numeric(14, 2) not null check (amount > 0),
@@ -28,15 +35,59 @@ create table goal (
 );
 ```
 
+## Contract
+
+The screen (005-02) is built against this at the same time, so a change here needs a change there. Every write
+returns the whole history, as in the budget and the portfolio.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /api/history` | | 200 history |
+| `PUT /api/snapshots/today` | | 200 history; 409 when the portfolio is empty or has no total because a rate is missing |
+| `PUT /api/snapshots/{date}` | `total` | 200 history; adds the row or corrects it |
+| `DELETE /api/snapshots/{date}` | | 200 history; 404 when there is none |
+| `PUT /api/goal` | `amount`, `targetDate` | 200 history |
+| `DELETE /api/goal` | | 200 history, also when there was none |
+
+```json
+{
+  "snapshots": [
+    { "date": "2026-12-28", "total": 110000.00, "change": 10000.00, "changePercent": 10.00,
+      "types": [ { "type": "STOCKS", "total": 80000.00 }, { "type": "CASH", "total": 30000.00 } ] },
+    { "date": "2026-11-30", "total": 100000.00, "change": 20000.00, "changePercent": 25.00, "types": [] },
+    { "date": "2026-10-01", "total": 80000.00, "change": null, "changePercent": null, "types": [] }
+  ],
+  "summary": { "firstDate": "2026-10-01", "days": 88, "gain": 30000.00, "growthPercent": 37.50 },
+  "goal": { "amount": 200000.00, "targetDate": "2027-12-31", "progressPercent": 55.00, "missing": 90000.00,
+            "daysLeft": 368 }
+}
+```
+
+The example assumes that today is 2026-12-28.
+
+- `snapshots` are newest first, `types` in the order of the portfolio. `types` is empty for a row added or corrected by
+  hand and for imported ones: a typed total has no parts. Correcting a row to the total it already has keeps them.
+- `change` and `changePercent` compare with the previous snapshot; null for the first one, and `changePercent` also when
+  the previous total is 0.
+- `summary` is null without snapshots. `days` runs from the first snapshot to today. `gain` and `growthPercent` compare
+  the latest snapshot with the first; `growthPercent` is null when the first total is 0.
+- `goal` is null when none is set. `progressPercent` and `missing` are null without snapshots. `progressPercent` is rounded
+  down, so that 100 means reached, and can be above 100. `missing` is never below 0. `daysLeft` is negative after the date.
+- Percentages have two decimals. Except where null is mentioned, every field is always present.
+- 400 for: a malformed or future date, a date before year 1, a `total` below 0, an `amount` not above 0, either of them with
+  more than 2 decimals or 12 digits before them, a `targetDate` before today.
+
 ## Steps
 
 1. [ ] Write the calculations as pure functions → verify: unit tests for no snapshot, one snapshot, a previous
    total of 0, a goal already reached and a goal date in the past
 2. [ ] `GET /history`: snapshots with change and change %, the summary, and the goal's progress
-3. [ ] `PUT /snapshots/today` takes the total from `PortfolioService.total(ownerId)`, never from the request
-   → verify: a second call on the same day overwrites; 409 when the portfolio has no total because a rate is missing
-4. [ ] `PUT` and `DELETE /snapshots/{date}` for corrections → verify: 400 for a future date
+3. [ ] `PUT /snapshots/today` takes the total and the totals per type from one call to the portfolio feature, never from
+   the request. That call replaces `PortfolioService.total` → verify: a second call on the same day overwrites, and types
+   that are gone disappear; the parts add up to the total; both cases of the 409
+4. [ ] `PUT` and `DELETE /snapshots/{date}` by hand → verify: a test for every rule in the contract
 5. [ ] `PUT` and `DELETE /goal`
-6. [ ] Test every endpoint as a second user → verify: the other user's rows never appear or change
-7. [ ] Test just after midnight in Prague, while it is still the previous day in UTC
+6. [ ] Two saves on the same day at the same time → verify: one row, no 500, types of one of them
+7. [ ] Test every endpoint as a second user → verify: the other user's rows never appear or change
+8. [ ] Test just after midnight in Prague, while it is still the previous day in UTC
    → verify: the snapshot gets the Prague date
