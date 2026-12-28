@@ -1,6 +1,6 @@
 # 004 Portfolio — master plan
 
-- **Status:** Planned
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -22,4 +22,6 @@ Out: individual stocks with live prices, selling, taxes, other currencies.
 
 ## Done when
 
-The same lines entered in the spreadsheet and the app give the same total when both use the same rates.
+The same lines entered in the spreadsheet and the app give the same total when both use the same rates. Checked on
+2026-12-28 with the real portfolio through the API: every type total, the quantity from the purchase log and the grand
+total were identical. The numbers are not in this repo.
