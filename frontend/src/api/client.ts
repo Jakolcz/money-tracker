@@ -1,4 +1,5 @@
 import { getToken } from '@clerk/react'
+import type { components } from './schema.d.ts'
 
 /** A failed API call. `status` is undefined when no response arrived at all. */
 export class ApiError extends Error {
@@ -36,7 +37,5 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
 }
 
-// Temporary: replace with the type from schema.d.ts once `npm run generate-api` exists (plan 001-04, step 2).
-export type Me = { userId: string }
-
-export const getMe = (signal?: AbortSignal) => apiFetch<Me>('/api/me', { signal })
+export const getMe = (signal?: AbortSignal) =>
+  apiFetch<components['schemas']['MeResponse']>('/api/me', { signal })
