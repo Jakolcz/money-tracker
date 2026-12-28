@@ -1,6 +1,6 @@
 # 005-01 History API
 
-- **Status:** Planned
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -79,15 +79,35 @@ The example assumes that today is 2026-12-28.
 
 ## Steps
 
-1. [ ] Write the calculations as pure functions → verify: unit tests for no snapshot, one snapshot, a previous
+1. [x] Write the calculations as pure functions → verify: unit tests for no snapshot, one snapshot, a previous
    total of 0, a goal already reached and a goal date in the past
-2. [ ] `GET /history`: snapshots with change and change %, the summary, and the goal's progress
-3. [ ] `PUT /snapshots/today` takes the total and the totals per type from one call to the portfolio feature, never from
+2. [x] `GET /history`: snapshots with change and change %, the summary, and the goal's progress
+3. [x] `PUT /snapshots/today` takes the total and the totals per type from one call to the portfolio feature, never from
    the request. That call replaces `PortfolioService.total` → verify: a second call on the same day overwrites, and types
    that are gone disappear; the parts add up to the total; both cases of the 409
-4. [ ] `PUT` and `DELETE /snapshots/{date}` by hand → verify: a test for every rule in the contract
-5. [ ] `PUT` and `DELETE /goal`
-6. [ ] Two saves on the same day at the same time → verify: one row, no 500, types of one of them
-7. [ ] Test every endpoint as a second user → verify: the other user's rows never appear or change
-8. [ ] Test just after midnight in Prague, while it is still the previous day in UTC
+4. [x] `PUT` and `DELETE /snapshots/{date}` by hand → verify: a test for every rule in the contract
+5. [x] `PUT` and `DELETE /goal`
+6. [x] Two saves on the same day at the same time → verify: one row, no 500, types of one of them
+7. [x] Test every endpoint as a second user → verify: the other user's rows never appear or change
+8. [x] Test just after midnight in Prague, while it is still the previous day in UTC
    → verify: the snapshot gets the Prague date
+
+## Notes
+
+- The contract is unchanged. One thing that it leaves open is a 400 as well: a `targetDate` after the year 9999. It is
+  not `yyyy-MM-dd`, and the largest years do not fit into the database.
+- The rules for `{date}` are the same for `PUT` and `DELETE`, so deleting a future date is a 400 and not a 404. Without
+  them, Postgres refused to look for some of the dates and the answer was a 500.
+- Every change takes the same lock per owner as a change of the portfolio. Saves of one day therefore wait for each
+  other, and a snapshot also waits for a change of the portfolio that is being saved, and contains it.
+- `PortfolioService.total` returns a `PortfolioTotal`: the total and the totals per type, all from the one answer that the
+  screen shows. It is still empty when a rate is missing. For an empty portfolio it has no types, and the 409 comes from
+  the history.
+- The time comes from a `Clock` bean, so tests can set it. The history is the only user so far; the portfolio still asks
+  the system.
+- The snapshots and their types are read by one query, however many there are, and the goal by a second one.
+- A typed total comes back from the write as it was typed (`20`) and from the next read with two decimals (`20.00`). In
+  JSON it is the same number.
+- Broken on purpose, and a test failed for each: the four owner filters of the history and the one of the portfolio, both
+  409 rules, a type total that does not fit the total, types left from an earlier save, the lock, Prague time (replaced by
+  UTC and by a fixed offset), both roundings, the limit for exponents, and the types loaded by a query per snapshot.

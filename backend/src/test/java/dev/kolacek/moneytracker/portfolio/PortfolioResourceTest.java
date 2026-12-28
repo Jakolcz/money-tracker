@@ -580,7 +580,7 @@ class PortfolioResourceTest {
     }
 
     private Optional<BigDecimal> total() {
-        return QuarkusTransaction.requiringNew().call(() -> service.total(owner));
+        return QuarkusTransaction.requiringNew().call(() -> service.total(owner)).map(PortfolioTotal::czk);
     }
 
     private static LocalDate today() {
