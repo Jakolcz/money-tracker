@@ -4,8 +4,7 @@ Money tracker replaces a personal Google spreadsheet with a small web app: a mon
 portfolio overview, and the history of total wealth. Several people can use it; each sees only their
 own data.
 
-Status: **design, not built yet**. The code in the repo is a 2025 prototype that
-[plan 001](../plans/001-foundation/MASTER-PLAN.md) replaces.
+Status: **being built**. The [plan index](../plans/INDEX.md) shows what already exists.
 
 ## Overview
 

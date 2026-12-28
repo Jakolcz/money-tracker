@@ -12,12 +12,6 @@ Never commit real amounts, names of the owner's accounts or brokers, the spreads
 or secrets. This covers tests, seed data, docs, plans, commit messages and screenshots. Use invented
 round numbers. Files with real data go in `private/`, which is git-ignored.
 
-## Current state
-
-`backend/src/` is a 2025 prototype (reactive, Qute pages, Liquibase, own passwords). **Do not extend it**;
-[plan 001](plans/001-foundation/MASTER-PLAN.md) replaces it. Its registration form lets anyone pick the
-ADMIN role, so never deploy it. Delete this section when plan 001 is done.
-
 ## Layout (after plan 001)
 
     backend/    Quarkus REST API
