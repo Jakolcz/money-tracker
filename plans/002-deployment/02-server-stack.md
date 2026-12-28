@@ -35,5 +35,9 @@
 
 ## Notes
 
+- The API exits at the start without `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `CLERK_ISSUER`, `CLERK_JWKS_URL` and
+  `CORS_ORIGINS`.
+- It needs to reach Clerk, `api.cnb.cz` and `coinmate.io` from inside its container.
+- `/q/*` is denied in production. A health check there would need an exception in `application.yaml`.
 - Rolling back the image does not roll back the database. Roll back only across versions without a migration.
 - Always deploy a specific tag, never `latest`.
