@@ -1,10 +1,10 @@
 import { ClerkFailed, ClerkLoading, Show, SignIn, Waitlist } from '@clerk/react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { MonthPage, TemplatePage } from './budget/BudgetPages.tsx'
+import { HistoryPage } from './history/HistoryPage.tsx'
 import { Layout } from './Layout.tsx'
 import { Message } from './Message.tsx'
 import { PortfolioPage } from './portfolio/PortfolioPage.tsx'
-import { Screen } from './Screen.tsx'
 
 export function App() {
   const { pathname } = useLocation()
@@ -35,7 +35,7 @@ export function App() {
             <Route path="/rozpocet/sablona" element={<TemplatePage />} />
             <Route path="/rozpocet/:month" element={<MonthPage />} />
             <Route path="/portfolio" element={<PortfolioPage />} />
-            <Route path="/vyvoj" element={<Screen title="Vývoj" />} />
+            <Route path="/vyvoj" element={<HistoryPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

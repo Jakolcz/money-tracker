@@ -103,6 +103,8 @@ export function stubApi(store: { lines: StoredLine[]; rates: Rate[] }) {
 
   return {
     store,
+    /** What `GET /portfolio` answers. */
+    answer,
     /** Stands in for the global `fetch`. */
     async fetch(url: RequestInfo | URL, init: RequestInit = {}) {
       init.signal?.throwIfAborted()

@@ -1,13 +1,18 @@
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { formatCzk } from '../amount.ts'
+import { enqueue } from '../api/queue.ts'
 import { AddNew } from '../editing/AddNew.tsx'
-import { ErrorNote } from '../editing/ErrorNote.tsx'
 import { mayMoveFocus } from '../editing/focus.ts'
+import { GoneNote } from '../editing/GoneNote.tsx'
 import { OutdatedNote } from '../editing/OutdatedNote.tsx'
 import { TotalBar } from '../editing/TotalBar.tsx'
 import { useLeaveQuestion } from '../editing/unsaved.ts'
 import type { Save } from '../editing/useSaved.ts'
 import { daysSince, formatDay } from '../day.ts'
+import { MessageError } from '../errorText.ts'
+import { saveToday } from '../history/api.ts'
+import { SaveToday } from '../history/SaveToday.tsx'
 import type { Draft } from './AmountForm.tsx'
 import { addLine, type Line, linesOf, type LineRequest, type Portfolio } from './api.ts'
 import { LineForm } from './LineForm.tsx'
@@ -32,6 +37,8 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
   const [gone, setGone] = useState<Line[]>([])
   const total = useRef<HTMLParagraphElement>(null)
   const list = useRef<HTMLUListElement>(null)
+  /** Called when nothing is on its way any more and the screen shows how it ended. */
+  const [onSettled, setOnSettled] = useState<{ call: () => void }>()
 
   useLeaveQuestion()
 
@@ -43,6 +50,28 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
   const oldRates = portfolio.rates.filter(
     ({ currency, validAt }) => daysSince(validAt) > OLD_RATE_DAYS && lines.some((line) => line.currency === currency),
   )
+
+  useEffect(() => {
+    if (!saving) onSettled?.call()
+  }, [saving, onSettled])
+
+  const sendAmounts = () =>
+    list.current!.querySelectorAll<HTMLFormElement>('form[data-amount-unsaved]').forEach((row) => row.requestSubmit())
+
+  /** Saves the typed amounts, too. When one of them fails, a total without it must not get into the history. */
+  async function saveAll() {
+    sendAmounts()
+    await new Promise<void>((resolve) => setOnSettled({ call: resolve }))
+    if (document.querySelector('form[data-unsaved]')) {
+      throw new MessageError(
+        'Dnešní stav není uložený, protože na stránce zůstalo něco neuloženého. Uložte to nebo zrušte a zkuste to znovu.',
+      )
+    }
+    const saved = await enqueue(saveToday)
+    // The server may have used newer rates than the total on top.
+    await refresh().catch(() => {})
+    return saved
+  }
 
   const focusTotal = () => total.current?.focus({ preventScroll: true })
 
@@ -74,7 +103,7 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
           onClick={() => {
             // This button goes away. A row with a mistake takes the focus over.
             focusTotal()
-            list.current!.querySelectorAll<HTMLFormElement>('form[data-amount-unsaved]').forEach((row) => row.requestSubmit())
+            sendAmounts()
           }}
         >
           Uložit
@@ -95,22 +124,13 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
         saving={saving}
         note={note}
       >
-        {gone.length > 0 && (
-          <div className="flex items-start justify-between gap-2 pb-1 text-sm wrap-anywhere">
-            <ErrorNote>Na serveru už chybí {gone.map(({ name }) => `„${name}“`).join(', ')}.</ErrorNote>
-            <button
-              type="button"
-              aria-label="Skrýt zprávu o chybějících řádcích"
-              className="min-h-7 shrink-0 underline"
-              onClick={() => {
-                setGone([])
-                focusTotal()
-              }}
-            >
-              Skrýt
-            </button>
-          </div>
-        )}
+        <GoneNote
+          names={gone.map(({ name }) => `„${name}“`)}
+          onHide={() => {
+            setGone([])
+            focusTotal()
+          }}
+        />
       </TotalBar>
 
       {portfolio.total === null && (
@@ -157,6 +177,18 @@ export function PortfolioView({ portfolio, saving, outdated, save, refresh }: Pr
           form={(props) => <LineForm {...props} />}
         />
       </div>
+
+      {lines.length > 0 && (
+        <div className="mt-8 border-t border-neutral-200 pt-4">
+          <SaveToday save={saveAll} total={portfolio.total}>
+            Zapíše součet portfolia do{' '}
+            <Link to="/vyvoj" className="text-teal-800 underline">
+              Vývoje
+            </Link>
+            .{unsaved > 0 && ` Nejdřív uloží i rozepsané částky (${unsaved}).`}
+          </SaveToday>
+        </div>
+      )}
     </div>
   )
 }

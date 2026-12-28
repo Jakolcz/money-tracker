@@ -1,0 +1,153 @@
+import { useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { formatCzk } from '../amount.ts'
+import { ApiError } from '../api/client.ts'
+import { formatDay, formatDuration } from '../day.ts'
+import { AddNew } from '../editing/AddNew.tsx'
+import { mayMoveFocus } from '../editing/focus.ts'
+import { GoneNote } from '../editing/GoneNote.tsx'
+import { OutdatedNote } from '../editing/OutdatedNote.tsx'
+import { TotalBar } from '../editing/TotalBar.tsx'
+import { useLeaveQuestion } from '../editing/unsaved.ts'
+import type { Save } from '../editing/useSaved.ts'
+import { type History, type SavedToday, saveSnapshot, saveToday, type Snapshot } from './api.ts'
+import { Change } from './Change.tsx'
+import { GoalSection } from './GoalSection.tsx'
+import { LazyChart } from './LazyChart.tsx'
+import { SaveToday } from './SaveToday.tsx'
+import { SnapshotForm } from './SnapshotForm.tsx'
+import { SnapshotRow } from './SnapshotRow.tsx'
+
+type Props = {
+  history: History
+  saving: boolean
+  outdated: boolean
+  save: Save<History>
+  refresh: () => Promise<void>
+}
+
+const has = (snapshots: Snapshot[], day: string) => snapshots.some(({ date }) => date === day)
+
+export function HistoryView({ history, saving, outdated, save, refresh }: Props) {
+  /** Dates of snapshots that turned out to be deleted elsewhere. */
+  const [gone, setGone] = useState<string[]>([])
+  const page = useRef<HTMLDivElement>(null)
+  const total = useRef<HTMLParagraphElement>(null)
+
+  useLeaveQuestion()
+
+  const { snapshots, summary, goal } = history
+  const [latest, previous] = snapshots
+  const focusTotal = () => total.current?.focus({ preventScroll: true })
+  const outdatedNote = outdated && <OutdatedNote refresh={refresh} />
+  const goneNote = (
+    <GoneNote
+      names={gone.map((date) => `stav z ${formatDay(date)}`)}
+      onHide={() => {
+        setGone([])
+        focusTotal()
+      }}
+    />
+  )
+
+  return (
+    <div ref={page} data-unsaved={saving || undefined}>
+      {latest ? (
+        <TotalBar
+          ref={total}
+          label={`Celkem k ${formatDay(latest.date)}`}
+          value={formatCzk(latest.total)}
+          saving={saving}
+          note={
+            previous && latest.change !== null ? (
+              <>
+                Od {formatDay(previous.date)} <Change amount={latest.change} percent={latest.changePercent} />
+              </>
+            ) : (
+              'První uložený stav'
+            )
+          }
+        >
+          {outdated && <p className="pb-1 text-sm">{outdatedNote}</p>}
+          {goneNote}
+        </TotalBar>
+      ) : (
+        <div className="mt-6 space-y-3">
+          <p>
+            Zatím tu není žádný uložený stav. Uložte dnešní součet portfolia a za čas ho uložte znovu, třeba po každé
+            úpravě portfolia. Tady pak uvidíte, jak se částka mění.
+          </p>
+          {outdatedNote}
+          {goneNote}
+        </div>
+      )}
+
+      {summary && previous && (
+        <p className="mt-3">
+          Od {formatDay(summary.firstDate)} {formatDuration(summary.days)}{' '}
+          <Change amount={summary.gain} percent={summary.growthPercent} />
+        </p>
+      )}
+      <GoalSection goal={goal} save={save} />
+
+      <div className="mt-4">
+        <SaveToday
+          save={async () => {
+            let saved!: SavedToday
+            await save(async () => {
+              saved = await saveToday()
+              return saved.history
+            })
+            return saved
+          }}
+        >
+          Zapíše součet, který je teď v{' '}
+          <Link to="/portfolio" className="text-teal-800 underline">
+            Portfoliu
+          </Link>
+          .
+        </SaveToday>
+      </div>
+
+      {latest && (
+        <>
+          <h2 className="mt-8 text-lg font-semibold">Vývoj v čase, Kč</h2>
+          <LazyChart snapshots={snapshots} goal={goal?.amount} />
+        </>
+      )}
+
+      <h2 className="mt-8 mb-3 text-lg font-semibold">Uložené stavy</h2>
+      <AddNew
+        what="starší stav"
+        add={(added: Pick<Snapshot, 'date' | 'total'>) =>
+          save((current) => {
+            // Added on another device in the meantime. Sending it would overwrite that one without a word.
+            if (has(current.snapshots, added.date)) throw new ApiError(`${added.date} is already there`, 409)
+            return saveSnapshot(added.date, added.total)
+          })
+        }
+        refresh={refresh}
+        form={(props) => <SnapshotForm {...props} taken={(date) => has(snapshots, date)} />}
+      />
+      {latest && (
+        <ul className="mt-2 divide-y divide-neutral-200">
+          {snapshots.map((snapshot) => (
+            <SnapshotRow
+              key={snapshot.date}
+              snapshot={snapshot}
+              save={save}
+              onDeleted={focusTotal}
+              onGone={() => {
+                // The row may be going away with the whole page.
+                if (!page.current) return
+                setGone((dates) => (dates.includes(snapshot.date) ? dates : [...dates, snapshot.date]))
+                if (mayMoveFocus(document.getElementById(snapshot.date))) focusTotal()
+                refresh().catch(() => {})
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
