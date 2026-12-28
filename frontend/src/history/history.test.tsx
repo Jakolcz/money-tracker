@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { hasUnsaved } from '../editing/unsaved.ts'
 import { stubApi as stubPortfolio, type StoredLine } from '../portfolio/stubApi.ts'
@@ -108,7 +109,8 @@ test('the summary says how much there is, how it changed, and how far the goal i
     'Celkem k 18. 12. 2026 100 000,00 Kč',
     'Od 19. 10. 2026 přibylo 20 000,00 Kč (+25,00 %)',
   ])
-  expect(text()).toContain('Od 19. 10. 2026 za 88 dní přibylo 20 000,00 Kč (+25,00 %)')
+  // The growth ends with the last snapshot, the days go on until today.
+  expect(text()).toContain('Od 19. 10. 2026 do 18. 12. 2026 přibylo 20 000,00 Kč (+25,00 %). Historie začala před 88 dny.')
   expect(text()).toContain('Cíl 200 000,00 Kč do 25. 1. 2027')
   expect(text()).toContain('Splněno 50,00 %Chybí 100 000,00 Kč, termín je za 10 dní.')
 })
@@ -125,7 +127,7 @@ test('nothing is computed in the browser', async () => {
   await click('Podle typů k 19.')
 
   expect(statuses().slice(0, 2)).toEqual(['Celkem k 18. 12. 2026 1,00 Kč', 'Od 19. 10. 2026 přibylo 2,00 Kč (+3,00 %)'])
-  expect(text()).toContain('Od 1. 1. 2020 za 5 dní přibylo 6,00 Kč (+7,00 %)')
+  expect(text()).toContain('Od 1. 1. 2020 do 18. 12. 2026 přibylo 6,00 Kč (+7,00 %). Historie začala před 5 dny.')
   expect(text()).toContain('8,00 %Chybí 9,00 Kč, termín je za 10 dní.')
   expect(rows()[0]).toContain('1,00 Kčpřibylo +2,00 Kč (+3,00 %)')
   expect(rows()[1]).toContain('Akcie4,00 Kč')
@@ -139,7 +141,7 @@ test('a loss differs by its word and sign, and no change says so', async () => {
   ]
   await open('/vyvoj')
   expect(statuses()[1]).toBe('Od 5. 1. 2027 beze změny')
-  expect(text()).toContain('za 14 dní ubylo 10 000,00 Kč (-10,00 %)')
+  expect(text()).toContain('Od 1. 1. 2027 do 10. 1. 2027 ubylo 10 000,00 Kč (-10,00 %).')
   expect(rows()).toEqual([
     '10. 1. 2027bez typů90 000,00 Kčbeze změny✎',
     '5. 1. 2027bez typů90 000,00 Kčubylo -10 000,00 Kč (-10,00 %)✎',
@@ -151,7 +153,7 @@ test('a change from 0 has no percentage', async () => {
   api.store.snapshots[1].total = 0
   await open('/vyvoj')
   expect(statuses()[1]).toBe('Od 19. 10. 2026 přibylo 100 000,00 Kč')
-  expect(text()).toContain('za 88 dní přibylo 100 000,00 KčCíl')
+  expect(text()).toContain('do 18. 12. 2026 přibylo 100 000,00 Kč. Historie')
 })
 
 test('one press in the portfolio saves the typed amounts, then the total, and says what changed', async () => {
@@ -164,8 +166,8 @@ test('one press in the portfolio saves the typed amounts, then the total, and sa
   await settle()
 
   expect(calls()).toEqual([
-    'PUT /api/portfolio/items/fund', 'PUT /api/portfolio/items/cash', 'GET /api/history', 'PUT /api/snapshots/today',
-    'GET /api/portfolio',
+    'PUT /api/portfolio/items/fund', 'PUT /api/portfolio/items/cash', 'GET /api/portfolio', 'GET /api/history',
+    'PUT /api/snapshots/today',
   ])
   expect(stored('2027-01-15')).toMatchObject({ total: 120000, types: [{ total: 85000 }, { total: 35000 }] })
   expect(statuses().at(-1)).toBe('Uloženo k 15. 1. 2027: 120 000,00 KčOd 18. 12. 2026 přibylo 20 000,00 Kč (+20,00 %).')
@@ -205,6 +207,100 @@ test('an amount that is on its way when the button is pressed counts too, also w
   await settle()
   expect(api.store.snapshots).toHaveLength(2)
   expect(alerts()).toHaveLength(2)
+})
+
+/** A line in another currency, whose purchase can be deleted. */
+const euro: StoredLine = {
+  ...line, id: 'euro', type: 'CASH', name: 'Eura', currency: 'EUR', amount: 0,
+  purchases: [{ id: 'bought', date: '2027-01-01', czk: 2500, quantity: 100 }],
+}
+const eurRate = { currency: 'EUR' as const, czk: 25, validAt: '2027-01-15T11:00:00Z' }
+
+test.each([
+  ['a purchase', async () => {
+    await click('Nákupy řádku Eura')
+    await click('Smazat nákup')
+  }],
+  ['a line', async () => {
+    await click('Upravit řádek Eura')
+    await click('Smazat')
+  }],
+])('nothing is saved when deleting %s fails after the press', async (_, remove) => {
+  portfolio.store.lines.push(structuredClone(euro))
+  portfolio.store.rates.push(eurRate)
+  await open('/portfolio')
+  let fail!: (error: Error) => void
+  fetchMock.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
+  await remove()
+  await click('Uložit dnešní stav')
+  await act(async () => fail(new TypeError('Failed to fetch')))
+  await settle()
+  expect(api.store.snapshots).toHaveLength(2)
+  expect(alerts()).toContainEqual(expect.stringContaining('Dnešní stav není uložený, protože se nepovedla změna před ním.'))
+
+  // The user has seen it, so the next press is meant as it is.
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(stored('2027-01-15')?.total).toBe(112500)
+})
+
+test('nothing is saved when a line with a typed amount was deleted elsewhere', async () => {
+  await open('/portfolio')
+  await type('Fond, částka', '85000')
+  portfolio.store.lines.shift()
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(api.store.snapshots).toHaveLength(2)
+  expect(alerts()).toEqual([
+    expect.stringContaining('Na serveru už chybí „Fond“'),
+    expect.stringContaining('Dnešní stav není uložený, protože se nepovedla změna před ním.'),
+  ])
+
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(stored('2027-01-15')?.total).toBe(30000)
+})
+
+test.each([
+  ['another device has changed a line', async () => {
+    portfolio.store.lines[0].amount = 900000
+  }, 930000],
+  ['the answer to an amount got lost and the amount was taken back', async () => {
+    loseAnswers(() => Promise.reject(new TypeError('Failed to fetch')))
+    await type('Fond, částka', '85000')
+    await submit('Fond, částka')
+    fetchMock.mockImplementation(both.fetch)
+    await click('Vrátit původní částku: Fond')
+  }, 115000],
+  ['there is a new rate', async () => {
+    portfolio.store.lines.push(structuredClone(euro))
+    portfolio.store.rates.push(eurRate)
+    await comeBack()
+    portfolio.store.rates = [{ ...eurRate, czk: 26 }]
+  }, 112600],
+])('a total that is not on the screen is shown first and saved only by another press: %s', async (_, change, newTotal) => {
+  await open('/portfolio')
+  await change()
+  const shown = status()!.replace('Celkem ', '')
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(api.store.snapshots).toHaveLength(2)
+  expect(alerts().at(-1)?.replace(/\s/g, ' ')).toContain(`součet portfolia se mezitím změnil. Předtím tu bylo ${shown}.`)
+  expect(status()?.replace(/\D/g, '')).toBe(`${newTotal}00`)
+
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(stored('2027-01-15')?.total).toBe(newTotal)
+  expect(alerts()).toEqual([])
+})
+
+test('nothing is saved when the total cannot be checked', async () => {
+  await open('/portfolio')
+  fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(api.store.snapshots).toHaveLength(2)
+  expect(alerts()).toEqual([expect.stringContaining('Neuloženo. Server neodpovídá')])
 })
 
 test('an amount that makes no sense is explained, gets the focus, and nothing is saved', async () => {
@@ -296,6 +392,41 @@ test('the same button on the history screen shows the new row, and overwrites wh
   expect(rows()).toHaveLength(3)
 })
 
+test('the answer goes away when the history changes under it', async () => {
+  await open('/vyvoj')
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(text()).toContain('Uloženo k 15. 1. 2027')
+  await click('Upravit stav z 15.')
+  await type('Celkem k 15.', '5')
+  await submit('Celkem k 15.')
+  expect(text()).not.toContain('Uloženo k')
+})
+
+test('a row in the future is not taken for today, and can only be deleted', async () => {
+  api.store.snapshots.push({ date: '2062-01-05', total: 5, types: [] })
+  await open('/vyvoj')
+  expect(alerts()).toEqual([expect.stringContaining('Tenhle stav je v budoucnosti.')])
+  await click('Uložit dnešní stav')
+  await settle()
+  expect(statuses().at(-1)).toBe('Uloženo k 15. 1. 2027: 110 000,00 KčOd 18. 12. 2026 přibylo 10 000,00 Kč (+10,00 %).')
+  expect(rows()[0]).toBe('5. 1. 2062v budoucnosti5,00 Kčubylo -109 995,00 Kč (-100,00 %)✕')
+
+  confirm.mockReturnValueOnce(false)
+  await click('Smazat stav z 5.')
+  expect(confirm.mock.calls[0][0]?.replace(/\s/g, ' ')).toBe('Opravdu smazat stav z 5. 1. 2062 (5,00 Kč)?')
+  fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await click('Smazat stav z 5.')
+  await settle()
+  expect(alerts()).toContainEqual(expect.stringContaining('Nesmazáno. Server neodpovídá'))
+  control('Smazat stav z 5.').focus()
+  await click('Smazat stav z 5.')
+  await settle()
+  expect(stored('2062-01-05')).toBeUndefined()
+  expect(alerts()).toEqual([])
+  expect(document.activeElement).toBe(total())
+})
+
 test('the very first snapshot says that there is nothing to compare with', async () => {
   api.store.snapshots = []
   await open('/vyvoj')
@@ -334,7 +465,7 @@ test('a second press while saving does nothing, and a lost answer can be tried a
   loseAnswers(() => Promise.reject(new TypeError('Failed to fetch')))
   await click('Uložit dnešní stav')
   await settle()
-  expect(alerts()).toEqual([expect.stringContaining('Neuloženo. Server neodpovídá')])
+  expect(alerts()).toEqual([expect.stringContaining('není jisté, jestli se dnešní stav uložil')])
 
   const letGo = holdAnswers()
   await click('Uložit dnešní stav')
@@ -480,12 +611,39 @@ test('a snapshot added on another device in the meantime is not overwritten', as
   await click('Přidat starší stav')
   await type('Datum', '2026-11-20')
   await type('Celkem (Kč)', '1000')
+  // This page stays visible, so nothing loads it again.
   api.store.snapshots.push({ date: '2026-11-20', total: 7, types: [] })
-  await comeBack()
   await submit('Datum')
   expect(stored('2026-11-20')?.total).toBe(7)
   expect(alerts()).toEqual([expect.stringContaining('změnilo na jiném zařízení')])
   expect(rows()[1]).toContain('7,00 Kč')
+  await submit('Datum')
+  expect(alerts()).toEqual([expect.stringContaining('už v seznamu je')])
+})
+
+test('a correction does not delete types that came from another device without a warning', async () => {
+  await open('/vyvoj')
+  await click('Upravit stav z 18.')
+  await type('Celkem k 18.', '90000')
+  stored('2026-12-18')!.types = [{ type: 'CASH', total: 100000 }]
+  await submit('Celkem k 18.')
+  expect(stored('2026-12-18')?.types).toHaveLength(1)
+  expect(alerts()).toEqual([expect.stringContaining('změnilo na jiném zařízení')])
+  expect(text()).toContain('smaže součty podle typů')
+  expect(value('Celkem k 18.')).toBe('90000')
+
+  await submit('Celkem k 18.')
+  expect(stored('2026-12-18')).toEqual({ date: '2026-12-18', total: 90000, types: [] })
+})
+
+test('a correction without a change keeps what another device has saved', async () => {
+  await open('/vyvoj')
+  await click('Upravit stav z 18.')
+  Object.assign(stored('2026-12-18')!, { total: 7, types: [{ type: 'CASH', total: 7 }] })
+  await submit('Celkem k 18.')
+  expect(stored('2026-12-18')).toMatchObject({ total: 7, types: [{ total: 7 }] })
+  expect(alerts()).toEqual([])
+  expect(status()).toBe('Celkem k 18. 12. 2026 7,00 Kč')
 })
 
 test('an added snapshot whose answer got lost is found in the list', async () => {
@@ -532,7 +690,6 @@ test('a row deleted on another device is named and does not come back', async ()
   await click('Upravit stav z 18.')
   await type('Celkem k 18.', '1')
   api.store.snapshots.pop()
-  await comeBack()
   await submit('Celkem k 18.')
   expect(api.store.snapshots).toHaveLength(0)
   expect(alerts()).toEqual([expect.stringMatching(/stav z 19.*, stav z 18/)])
@@ -548,9 +705,27 @@ test('the chart gets every snapshot at its date, and the goal as a line', async 
   // Without the type, Recharts would put the points at equal distances.
   expect(chart.props.XAxis).toMatchObject({ dataKey: 'time', type: 'number', domain: [october, december] })
   expect(chart.props.YAxis.domain).toEqual([0, 200000])
-  expect(chart.props.Line.dataKey).toBe('total')
+  // A smoothed line would show totals that nobody saved.
+  expect(chart.props.Line).toMatchObject({ dataKey: 'total', type: 'linear' })
   expect(chart.props.ReferenceLine.y).toBe(200000)
   expect(text()).not.toContain('vysoko nad grafem')
+})
+
+test('the marks of the chart are Czech, and a point says its total and date', async () => {
+  await open('/vyvoj')
+  await vi.waitFor(() => expect(chart.props.LineChart).toBeDefined())
+  const { XAxis, YAxis, Tooltip, LineChart, Line } = chart.props as Record<string, Record<string, any>>
+  expect(XAxis.ticks.map(XAxis.tickFormatter)).toEqual(['11/2026', '12/2026'])
+  expect(YAxis.ticks.map((tick: number) => YAxis.tickFormatter(tick).replace(/\s/g, ' '))).toEqual(
+    ['0', '25 tis.', '50 tis.', '75 tis.', '100 tis.'],
+  )
+  const reading = (active: boolean) =>
+    renderToStaticMarkup(<Tooltip.content active={active} payload={[{ payload: LineChart.data[1] }]} />)
+      .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  expect(reading(true)).toBe('100 000,00 Kč 18. 12. 2026')
+  expect(reading(false)).toBe('')
+  expect(Line.dot({ cx: 1, cy: 2, payload: { dot: true } })).toMatchObject({ props: { cx: 1, cy: 2 } })
+  expect(Line.dot({ cx: 1, cy: 2, payload: { dot: false } })).toBe(false)
 })
 
 test('a distant goal is named instead of pressing the curve flat', async () => {

@@ -32,9 +32,11 @@ Built against the [contract in 005-01](01-history-api.md#contract), with the sha
 
 - Steps 1 to 5 were checked with an in-memory stub of the contract, `src/history/stubApi.ts`, at 320, 375 and 1280 px, with
   0, 1, 2, 12, 80 and 500 snapshots. A real phone and a real screen reader were not tried.
-- In the portfolio, "Uložit dnešní stav" first saves the amounts that were typed and not confirmed. When one of them fails, or
-  a form still holds something, nothing goes into the history and the screen says why. When the total changes
-  after that, the answer asks to save again.
+- In the portfolio only the total that is on the screen is stored, because a snapshot cannot be repaired later. The button first
+  saves the amounts that were typed and not confirmed. Nothing is stored when any change since the press failed, a deletion
+  included, or when a form still holds something. Then the portfolio is loaded once more: when its total is another one, also
+  because of a new rate, the screen shows it and asks for another press.
+- When the answer to the snapshot gets lost, the screen says that it is not certain whether it was saved.
 - `PUT /snapshots/today` does not tell whether it replaced something, so `saveToday` loads the history right before it.
 - The chart starts at 0. The curve is then as high against the goal as the progress says. A goal more than twice as high as
   the highest snapshot is only named above the chart, otherwise it would press the curve into the lower half.
@@ -45,5 +47,9 @@ Built against the [contract in 005-01](01-history-api.md#contract), with the sha
 - The table is a list like on the other screens, because three columns with amounts do not fit on a phone. It also serves as the
   text version of the chart.
 - The date of a saved row cannot be changed, because the contract has no call for it. Delete it and add another one.
-- A day that is already in the list is refused when adding by hand, also when another device has just added it. `PUT` alone
-  would overwrite it without a word.
+- Adding and correcting by hand loads the history right before it. A day that another device has just added is refused, and so is
+  a correction that would delete types which the form did not show. `PUT` alone would overwrite both without a word.
+- The growth is given for the time between the first and the last snapshot. The days since the first one go on until today, so they
+  are a sentence of their own.
+- The import can leave a row in the future. It is not taken for today's, the screen warns about it, and it can only be deleted.
+- Dots mark the snapshots that stand apart. Without them, a line over an empty year would look like measured data.

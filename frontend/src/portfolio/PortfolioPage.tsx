@@ -6,13 +6,20 @@ import { PortfolioView } from './PortfolioView.tsx'
 
 export function PortfolioPage() {
   useTitle('Portfolio')
-  const { data, error, saving, outdated, reload, refresh, save } = useSaved<Portfolio>('/api/portfolio')
+  const { data, error, saving, failures, outdated, reload, refresh, save } = useSaved<Portfolio>('/api/portfolio')
 
   return (
     <div className="max-w-2xl">
       <h1 className="text-2xl font-semibold">Portfolio</h1>
       {data ? (
-        <PortfolioView portfolio={data} saving={saving} outdated={outdated} save={save} refresh={refresh} />
+        <PortfolioView
+          portfolio={data}
+          saving={saving}
+          failures={failures}
+          outdated={outdated}
+          save={save}
+          refresh={refresh}
+        />
       ) : (
         <NotLoaded what="Portfolio" error={error} reload={reload} />
       )}

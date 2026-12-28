@@ -42,6 +42,21 @@ test('a hung token fails the waiting calls together, and later ones are sent aga
   expect(ends.at(-1)).toBe('fourth ok 0')
 })
 
+test('a timeout counts as one also when another error explains it', async () => {
+  fetchMock.mockImplementationOnce(never)
+  const ends: string[] = []
+  const explained = enqueue(() =>
+    apiFetch('/api/history').catch((cause: unknown) => {
+      throw new Error('explained', { cause })
+    }),
+  )
+  explained.catch(() => ends.push('explained'))
+  load('second', ends)
+  await vi.advanceTimersByTimeAsync(LIMIT_MS)
+  expect(ends).toEqual(['explained', `second failed ${LIMIT_MS}`])
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
 test('the time in the queue does not count into the limit', async () => {
   const slow = LIMIT_MS - 1000
   fetchMock.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(Response.json({})), slow)))

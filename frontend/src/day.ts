@@ -6,14 +6,10 @@ export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'E
 /** `23. 12. 2026` that does not wrap, for a date or for a moment. Midnight in Prague is still the day before in UTC. */
 export const formatDay = (date: string) => day.format(new Date(date)).replaceAll(' ', '\u00a0')
 
-const inDays = new Intl.RelativeTimeFormat('cs-CZ')
-const nearDay = new Intl.RelativeTimeFormat('cs-CZ', { numeric: 'auto' })
-
-/** `za 88 dní` */
-export const formatDuration = (days: number) => inDays.format(days, 'day')
+const fromToday = new Intl.RelativeTimeFormat('cs-CZ', { numeric: 'auto' })
 
 /** `za 88 dní`, `zítra`, `dnes` or `před 5 dny` */
-export const formatDaysLeft = (days: number) => nearDay.format(days, 'day')
+export const formatDaysFromToday = (days: number) => fromToday.format(days, 'day')
 
 /** Catches a year such as 0202, which a date field accepts. Nobody has older data here, and there was no euro either. */
 export const FIRST_DAY = '1999-01-01'

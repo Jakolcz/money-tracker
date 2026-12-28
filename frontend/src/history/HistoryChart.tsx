@@ -4,9 +4,6 @@ import { formatDay } from '../day.ts'
 import type { Snapshot } from './api.ts'
 import { amountScale, timeScale, toPoints } from './chartScale.ts'
 
-/** With more points than this, their dots would hide the line. */
-const MAX_DOTS = 30
-
 export type ChartProps = { snapshots: Snapshot[]; goal?: number }
 
 /** Import it only through `LazyChart`. Recharts is almost as big as the rest of the app. */
@@ -71,7 +68,7 @@ export function HistoryChart({ snapshots, goal }: ChartProps) {
           type="linear"
           stroke={line}
           strokeWidth={2}
-          dot={points.length <= MAX_DOTS && { r: 4, fill: line, stroke: 'white', strokeWidth: 2 }}
+          dot={({ key, cx, cy, payload }) => payload.dot && <circle key={key} cx={cx} cy={cy} r={3} fill={line} />}
           activeDot={{ r: 5, fill: line, stroke: 'white', strokeWidth: 2 }}
           isAnimationActive={false}
         />

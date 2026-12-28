@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { formatDay, formatDaysLeft, formatDuration, today } from './day.ts'
+import { formatDay, formatDaysFromToday, today } from './day.ts'
 
 afterEach(() => vi.useRealTimers())
 
@@ -19,10 +19,6 @@ test.each([
   [0, 'dnes'],
   [-1, 'včera'],
   [-5, 'před 5 dny'],
-])('%d days left is %s', (days, expected) => {
-  expect(formatDaysLeft(days)).toBe(expected)
-})
-
-test('a duration is always a number of days', () => {
-  expect([88, 2, 1].map(formatDuration)).toEqual(['za 88 dní', 'za 2 dny', 'za 1 den'])
+])('%d days from today is %s', (days, expected) => {
+  expect(formatDaysFromToday(days)).toBe(expected)
 })

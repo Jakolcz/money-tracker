@@ -18,14 +18,14 @@ type Props = {
   /** Days that already have a snapshot. */
   taken?: (date: string) => boolean
   onSave: (fields: Fields) => Promise<void>
+  deleteQuestion?: string
   onDelete?: () => Promise<void>
   onClose: () => void
 }
 
-export function SnapshotForm({ ref, line, autoFocus = true, taken, onSave, onDelete, onClose }: Props) {
+export function SnapshotForm({ ref, line, autoFocus = true, taken, onSave, deleteQuestion, onDelete, onClose }: Props) {
   const state = useEditForm({ date: line?.date ?? '', total: line ? formatAmount(line.total) : '' })
   const { fields, errors, saving, change, submit } = state
-  const title = line && `stav z ${formatDay(line.date)}`
 
   function send(form: HTMLFormElement) {
     const { date } = fields
@@ -39,12 +39,12 @@ export function SnapshotForm({ ref, line, autoFocus = true, taken, onSave, onDel
   return (
     <EditForm
       ref={ref}
-      label={title ? `Upravit ${title}` : 'Nový stav'}
+      label={line ? `Upravit stav z ${formatDay(line.date)}` : 'Nový stav'}
       state={state}
       closeQuestion={line ? undefined : 'Opravdu zahodit rozepsaný stav?'}
       onSubmit={send}
       onClose={onClose}
-      deleteQuestion={line && `Opravdu smazat ${title} (${formatAmount(line.total)} Kč)?`}
+      deleteQuestion={deleteQuestion}
       onDelete={onDelete}
     >
       {!line && (

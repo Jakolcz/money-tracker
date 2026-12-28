@@ -1,6 +1,6 @@
 import { formatCzk, formatPercent } from '../amount.ts'
 import { Button } from '../Button.tsx'
-import { formatDay, formatDaysLeft } from '../day.ts'
+import { formatDay, formatDaysFromToday } from '../day.ts'
 import { useLineEditor } from '../editing/useLineEditor.ts'
 import type { Save } from '../editing/useSaved.ts'
 import { deleteGoal, type Goal, type GoalRequest, type History, saveGoal } from './api.ts'
@@ -36,7 +36,7 @@ export function GoalSection({ goal, save }: { goal: Goal | null; save: Save<Hist
 
   const { amount, targetDate, progressPercent, missing, daysLeft } = goal
   const reached = progressPercent !== null && progressPercent >= 100
-  const deadline = `${daysLeft < 0 ? 'byl' : 'je'} ${formatDaysLeft(daysLeft)}`
+  const deadline = `${daysLeft < 0 ? 'byl' : 'je'} ${formatDaysFromToday(daysLeft)}`
 
   return (
     <section aria-label="Cíl" className="mt-3">

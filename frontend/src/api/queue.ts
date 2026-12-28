@@ -16,7 +16,8 @@ export function enqueue<T>(call: () => Promise<T>): Promise<T> {
     return call()
   })
   queue = result.catch((error: unknown) => {
-    if (error instanceof TimeoutError) timeouts++
+    // It can also be the cause of an error that explains it to the user.
+    if (error instanceof TimeoutError || (error instanceof Error && error.cause instanceof TimeoutError)) timeouts++
   })
   return result
 }

@@ -17,6 +17,16 @@ test('points go from the oldest and are as far apart as their dates', () => {
   expect(points.map(({ time }) => (time - points[0].time) / DAY)).toEqual([0, 7, 191])
 })
 
+test('dots mark the points that stand apart, not those in a dense line', () => {
+  const day = (days: number) => new Date(Date.parse('2024-01-01') + days * DAY).toISOString().slice(0, 10)
+  const dots = (days: number[]) => toPoints(days.map((each) => snapshot(day(each), 1)).reverse()).map(({ dot }) => dot)
+  const weeks = Array.from({ length: 40 }, (_, i) => i * 7)
+  // Both ends of a long gap have one.
+  expect(dots([...weeks, 400, 500])).toEqual([...weeks.slice(1).map(() => false), true, true, true])
+  expect(dots([0, 100, 200])).toEqual([true, true, true])
+  expect(dots([0])).toEqual([true])
+})
+
 describe('time axis', () => {
   test('ends at the first and the last snapshot', () => {
     const [from, to] = [Date.parse('2023-02-10'), Date.parse('2026-12-28')]

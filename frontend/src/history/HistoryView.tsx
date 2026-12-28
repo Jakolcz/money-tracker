@@ -1,19 +1,20 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { formatCzk } from '../amount.ts'
-import { ApiError } from '../api/client.ts'
-import { formatDay, formatDuration } from '../day.ts'
+import { formatDay, formatDaysFromToday, today } from '../day.ts'
 import { AddNew } from '../editing/AddNew.tsx'
 import { mayMoveFocus } from '../editing/focus.ts'
+import { ErrorNote } from '../editing/ErrorNote.tsx'
 import { GoneNote } from '../editing/GoneNote.tsx'
 import { OutdatedNote } from '../editing/OutdatedNote.tsx'
 import { TotalBar } from '../editing/TotalBar.tsx'
 import { useLeaveQuestion } from '../editing/unsaved.ts'
 import type { Save } from '../editing/useSaved.ts'
-import { type History, type SavedToday, saveSnapshot, saveToday, type Snapshot } from './api.ts'
+import { type History, type SavedToday, saveToday, type Snapshot } from './api.ts'
 import { Change } from './Change.tsx'
 import { GoalSection } from './GoalSection.tsx'
 import { LazyChart } from './LazyChart.tsx'
+import { saveByHand } from './saveByHand.ts'
 import { SaveToday } from './SaveToday.tsx'
 import { SnapshotForm } from './SnapshotForm.tsx'
 import { SnapshotRow } from './SnapshotRow.tsx'
@@ -25,8 +26,6 @@ type Props = {
   save: Save<History>
   refresh: () => Promise<void>
 }
-
-const has = (snapshots: Snapshot[], day: string) => snapshots.some(({ date }) => date === day)
 
 export function HistoryView({ history, saving, outdated, save, refresh }: Props) {
   /** Dates of snapshots that turned out to be deleted elsewhere. */
@@ -68,6 +67,9 @@ export function HistoryView({ history, saving, outdated, save, refresh }: Props)
             )
           }
         >
+          {latest.date > today() && (
+            <ErrorNote>Tenhle stav je v budoucnosti. Smažte ho v seznamu, jinak přehled nesedí.</ErrorNote>
+          )}
           {outdated && <p className="pb-1 text-sm">{outdatedNote}</p>}
           {goneNote}
         </TotalBar>
@@ -84,14 +86,16 @@ export function HistoryView({ history, saving, outdated, save, refresh }: Props)
 
       {summary && previous && (
         <p className="mt-3">
-          Od {formatDay(summary.firstDate)} {formatDuration(summary.days)}{' '}
-          <Change amount={summary.gain} percent={summary.growthPercent} />
+          Od {formatDay(summary.firstDate)} do {formatDay(latest.date)}{' '}
+          <Change amount={summary.gain} percent={summary.growthPercent} />. Historie začala{' '}
+          {formatDaysFromToday(-summary.days)}.
         </p>
       )}
       <GoalSection goal={goal} save={save} />
 
       <div className="mt-4">
         <SaveToday
+          history={history}
           save={async () => {
             let saved!: SavedToday
             await save(async () => {
@@ -120,14 +124,10 @@ export function HistoryView({ history, saving, outdated, save, refresh }: Props)
       <AddNew
         what="starší stav"
         add={(added: Pick<Snapshot, 'date' | 'total'>) =>
-          save((current) => {
-            // Added on another device in the meantime. Sending it would overwrite that one without a word.
-            if (has(current.snapshots, added.date)) throw new ApiError(`${added.date} is already there`, 409)
-            return saveSnapshot(added.date, added.total)
-          })
+          saveByHand(save, added.date, added.total, (latest) => (latest ? 409 : undefined))
         }
         refresh={refresh}
-        form={(props) => <SnapshotForm {...props} taken={(date) => has(snapshots, date)} />}
+        form={(props) => <SnapshotForm {...props} taken={(day) => snapshots.some(({ date }) => date === day)} />}
       />
       {latest && (
         <ul className="mt-2 divide-y divide-neutral-200">

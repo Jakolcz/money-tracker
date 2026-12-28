@@ -5,20 +5,24 @@ import { formatDay } from '../day.ts'
 import { ErrorNote } from '../editing/ErrorNote.tsx'
 import { mayMoveFocus } from '../editing/focus.ts'
 import { saveErrorText } from '../errorText.ts'
-import type { SavedToday } from './api.ts'
+import type { History, SavedToday } from './api.ts'
 import { Change } from './Change.tsx'
 
 type Props = {
   save: () => Promise<SavedToday>
   /** The total of the portfolio on the same screen. */
   total?: number | null
+  /** The history on the same screen. Once it changes, the answer may not be true any more. */
+  history?: History
   /** Says what the button does. */
   children: ReactNode
 }
 
 /** One press saves today's total and says what has changed since the last time. */
-export function SaveToday({ save, total, children }: Props) {
-  const [{ saving, saved, error }, setState] = useState<{ saving?: true; saved?: SavedToday; error?: unknown }>({})
+export function SaveToday({ save, total, history, children }: Props) {
+  const [state, setState] = useState<{ saving?: true; saved?: SavedToday; error?: unknown }>({})
+  const { saving, error } = state
+  const saved = !history || state.saved?.history === history ? state.saved : undefined
   const section = useRef<HTMLDivElement>(null)
   const answer = useRef<HTMLDivElement>(null)
 
