@@ -20,7 +20,7 @@ Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in syn
 | [004-01 Exchange rates](004-portfolio/01-rates.md) | Done | 001-02 | 2026-12-28 |
 | [004-02 Portfolio API](004-portfolio/02-portfolio-api.md) | Done | 001-03, 004-01 | 2026-12-28 |
 | [004-03 Portfolio screen](004-portfolio/03-portfolio-screen.md) | Done | 001-04, 004-02 | 2026-12-28 |
-| **[005 History and goal](005-history/MASTER-PLAN.md)** | Planned | 004 | 2026-12-28 |
+| **[005 History and goal](005-history/MASTER-PLAN.md)** | In Progress | 004 | 2026-12-28 |
 | [005-01 History API](005-history/01-history-api.md) | Planned | 004-02 | 2026-12-28 |
 | [005-02 History screen](005-history/02-history-screen.md) | Planned | 004-03, 005-01 | 2026-12-28 |
 | **[002 Deployment](002-deployment/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |

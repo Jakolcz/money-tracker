@@ -62,6 +62,7 @@ Money is `numeric`, never floating point. Ids are UUIDv7. All rows except `rate`
 | `portfolio_item` | `owner_id`, `type`, `name`, `currency`, `amount`, `note` | Type: stocks, crypto, real estate, cash, bonds. Currency: CZK, EUR, BTC |
 | `purchase` | `portfolio_item_id`, `date`, `czk`, `quantity` | Optional log for EUR and BTC lines |
 | `snapshot` | `owner_id`, `date`, `total_czk` | One per day at most |
+| `snapshot_type` | `snapshot_id`, `type`, `total_czk` | Total per portfolio type; none for imported and corrected snapshots |
 | `goal` | `owner_id`, `amount`, `target_date` | One per user |
 
 The SQL is in the sub-plan that introduces each table. Once a migration is merged, the migration is
@@ -126,7 +127,7 @@ JSON under `/api`, every endpoint needs a valid token. `{key}` is `template` or 
 | `POST /portfolio/items/{id}/purchases`, `DELETE /purchases/{id}` | Purchase log |
 | `GET /history` | Snapshots with changes, summary, goal progress |
 | `PUT /snapshots/today` | Save today's portfolio total (repeating it overwrites) |
-| `PUT` / `DELETE /snapshots/{date}` | Correct or remove a row |
+| `PUT` / `DELETE /snapshots/{date}` | Add, correct or remove a row by hand |
 | `PUT` / `DELETE /goal` | Set or clear the goal |
 
 ## Security

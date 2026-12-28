@@ -1,6 +1,6 @@
 # 005 History and goal — master plan
 
-- **Status:** Planned
+- **Status:** In Progress
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -11,8 +11,9 @@ chart, and progress towards one goal is visible.
 
 ## Scope
 
-In: snapshots, changes and growth, one goal, a one-time import of the old data.
-Out: automatic snapshots (values are typed by hand, so they would repeat old numbers), general import.
+In: snapshots with totals per type, changes and growth, one goal, a one-time import of the old data.
+Out: automatic snapshots (values are typed by hand, so they would repeat old numbers), general import,
+a chart of the composition over time.
 
 ## Sub-plans, in order
 
@@ -20,10 +21,12 @@ Out: automatic snapshots (values are typed by hand, so they would repeat old num
 2. [History screen](02-history-screen.md)
 3. [Import from the spreadsheet](03-import.md)
 
-## Decide before starting
+## Decided
 
-Whether snapshots should also store totals per type (see [BACKLOG.md](../BACKLOG.md)). It cannot be added
-for past dates later.
+Snapshots also store totals per type (owner, 2026-12-28), because they cannot be added for past dates later.
+
+The import (005-03) needs the production server and its backups, so it follows after plan 002. Until then this
+plan stays In Progress.
 
 ## Done when
 
