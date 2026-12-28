@@ -18,7 +18,7 @@ export function Layout() {
           {/* A bar at the bottom of the screen on phones, part of the header from `sm` up. */}
           <nav
             aria-label="Hlavní navigace"
-            className="fixed inset-x-0 bottom-0 flex border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] sm:static sm:h-full sm:border-0 sm:pb-0"
+            className="fixed inset-x-0 bottom-0 z-10 flex border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] sm:static sm:h-full sm:border-0 sm:pb-0"
           >
             {links.map(({ to, label, current }) => (
               <Link

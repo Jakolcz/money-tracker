@@ -1,0 +1,14 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { formatDay, today } from './day.ts'
+
+afterEach(() => vi.useRealTimers())
+
+test('days are those of Prague, also just after midnight', () => {
+  vi.useFakeTimers({ now: new Date('2026-12-31T23:30:00Z') })
+  expect(today()).toBe('2027-01-01')
+  expect(formatDay('2026-12-22T23:00:00Z')).toBe('23.\u00a012.\u00a02026')
+})
+
+test('a date without time stays the same day', () => {
+  expect(formatDay('2026-11-02')).toBe('2.\u00a011.\u00a02026')
+})

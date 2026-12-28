@@ -1,6 +1,6 @@
 import { useTitle } from './useTitle.ts'
 
-/** Placeholder until the plans for the portfolio and history screens replace it. */
+/** Placeholder until the plan for the history screen replaces it. */
 export function Screen({ title }: { title: string }) {
   useTitle(title)
 

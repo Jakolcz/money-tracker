@@ -1,8 +1,8 @@
 import { type Dispatch, type Ref, type SetStateAction, type SubmitEvent, useRef, useState } from 'react'
 import { parseAmount } from '../amount.ts'
 import { Button } from '../Button.tsx'
+import { AmountField } from '../editing/AmountField.tsx'
 import { saveErrorText } from '../errorText.ts'
-import { AmountField } from './AmountField.tsx'
 
 type Props = {
   saved: string
@@ -17,10 +17,14 @@ type Props = {
 
 export function BalanceForm({ saved, draft, onDraft, onSave, onConfirm, inputRef }: Props) {
   const [error, setError] = useState<string>()
+  /** How many saves are on their way. */
+  const [sending, setSending] = useState(0)
   const saveButton = useRef<HTMLButtonElement>(null)
   const unsaved = draft !== undefined
 
-  function discard() {
+  function change(text: string) {
+    // While another balance is being saved, the old one is a change again.
+    if (text !== saved || sending > 0) return onDraft(text)
     onDraft(undefined)
     setError(undefined)
   }
@@ -31,6 +35,7 @@ export function BalanceForm({ saved, draft, onDraft, onSave, onConfirm, inputRef
     const parsed: { amount?: number | null; error?: string } = draft.trim() ? parseAmount(draft) : { amount: null }
     setError(parsed.error)
     if (parsed.amount === undefined) return
+    setSending((n) => n + 1)
     try {
       await onSave(parsed.amount)
       // Something newer may have been typed while this was on its way.
@@ -39,6 +44,7 @@ export function BalanceForm({ saved, draft, onDraft, onSave, onConfirm, inputRef
     } catch (failure) {
       setError(saveErrorText(failure))
     }
+    setSending((n) => n - 1)
   }
 
   return (
@@ -48,10 +54,7 @@ export function BalanceForm({ saved, draft, onDraft, onSave, onConfirm, inputRef
         label="Zůstatek na účtu (Kč)"
         signed
         value={draft ?? saved}
-        onChange={(text) => {
-          if (text === saved) discard()
-          else onDraft(text)
-        }}
+        onChange={change}
         error={error}
       >
         <Button ref={saveButton} type="submit" look={unsaved ? 'primary' : 'secondary'}>
@@ -65,7 +68,7 @@ export function BalanceForm({ saved, draft, onDraft, onSave, onConfirm, inputRef
             type="button"
             className="min-h-8 underline"
             onClick={() => {
-              discard()
+              change(saved)
               // This button goes away. The field would open the keyboard of a phone.
               saveButton.current?.focus()
             }}

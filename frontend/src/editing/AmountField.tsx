@@ -1,11 +1,14 @@
 import { type ComponentProps, type ReactNode, useId, useRef } from 'react'
 import { Button } from '../Button.tsx'
+import { AmountInput } from './AmountInput.tsx'
 import { ErrorNote } from './ErrorNote.tsx'
 
-type Props = Pick<ComponentProps<'input'>, 'ref' | 'readOnly' | 'autoFocus'> & {
+type Props = Pick<ComponentProps<'input'>, 'ref' | 'name' | 'readOnly' | 'autoFocus'> & {
   label: string
   value: string
   onChange: (value: string) => void
+  /** Explains what to type. */
+  hint?: string
   error?: string
   /** Adds a button for the minus, which the number keyboard of an iPhone does not have. */
   signed?: boolean
@@ -15,7 +18,7 @@ type Props = Pick<ComponentProps<'input'>, 'ref' | 'readOnly' | 'autoFocus'> & {
 
 const MINUS = /^\s*[-−]\s*/
 
-export function AmountField({ label, value, onChange, error, signed, children, ...input }: Props) {
+export function AmountField({ label, value, onChange, hint, error, signed, children, ...input }: Props) {
   const id = useId()
   const signChosen = useRef(false)
 
@@ -23,23 +26,19 @@ export function AmountField({ label, value, onChange, error, signed, children, .
     <div>
       <label htmlFor={id}>{label}</label>
       <div className="mt-1 flex gap-2">
-        <input
+        <AmountInput
           {...input}
           id={id}
-          name="amount"
-          inputMode="decimal"
-          autoComplete="off"
           value={value}
-          onChange={(event) => onChange(event.target.value)}
-          // The old amount is usually typed over, but not a minus that was added a moment ago.
+          onChange={onChange}
+          // Not a minus that was added a moment ago.
           onFocus={(event) => {
             const minus = signChosen.current ? (MINUS.exec(value)?.[0].length ?? 0) : 0
             event.target.setSelectionRange(minus, value.length)
             signChosen.current = false
           }}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          className="h-11 w-full min-w-0 rounded border border-neutral-500 px-3 text-right tabular-nums aria-invalid:border-red-800"
+          aria-describedby={[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined}
         />
         {signed && (
           <Button
@@ -54,6 +53,11 @@ export function AmountField({ label, value, onChange, error, signed, children, .
         )}
         {children}
       </div>
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-neutral-600">
+          {hint}
+        </p>
+      )}
       {error && <ErrorNote id={`${id}-error`}>{error}</ErrorNote>}
     </div>
   )
