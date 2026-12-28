@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.kolacek.moneytracker.Parallel;
 import dev.kolacek.moneytracker.TestTokens;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.TestResourceScope;
@@ -21,10 +22,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.Callable;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -36,9 +33,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class BudgetResourceTest {
 
     private static final String RENT = item("Nájem", "-1000", false, false);
-    private static final int PARALLEL = 8;
-    private static final List<Integer> ONE_TO_PARALLEL =
-            IntStream.rangeClosed(1, PARALLEL).boxed().toList();
+    private static final List<Integer> ONE_TO_COUNT =
+            IntStream.rangeClosed(1, Parallel.COUNT).boxed().toList();
 
     /** New users for every test, so no test sees the data of another one. */
     private final String owner = "user_" + UUID.randomUUID();
@@ -369,42 +365,42 @@ class BudgetResourceTest {
     @RepeatedTest(5)
     void firstUseInParallelLeavesOneTemplate() {
         assertEquals(
-                Collections.nCopies(PARALLEL, 200),
-                inParallel(i -> as(owner).get("/api/budgets/template").statusCode()));
+                Collections.nCopies(Parallel.COUNT, 200),
+                Parallel.run(i -> as(owner).get("/api/budgets/template").statusCode()));
         assertEquals(1, budgets.count("ownerId", owner));
     }
 
     @RepeatedTest(5)
     void creatingTheSameMonthInParallelSucceedsOnce() {
         addItem(owner, "template", RENT);
-        List<Integer> expected = IntStream.range(0, PARALLEL)
+        List<Integer> expected = IntStream.range(0, Parallel.COUNT)
                 .mapToObj(i -> i == 0 ? 201 : 409)
                 .toList();
         assertEquals(
-                expected, inParallel(i -> as(owner).post("/api/budgets/2027-01").statusCode()));
+                expected, Parallel.run(i -> as(owner).post("/api/budgets/2027-01").statusCode()));
         get(owner, "2027-01").body("items.name", contains("Nájem"));
     }
 
     @RepeatedTest(5)
     void deletingTheSameLineInParallelSucceedsOnce() {
         String id = addItem(owner, "template", RENT);
-        List<Integer> expected = IntStream.range(0, PARALLEL)
+        List<Integer> expected = IntStream.range(0, Parallel.COUNT)
                 .mapToObj(i -> i == 0 ? 200 : 404)
                 .toList();
         assertEquals(
-                expected, inParallel(i -> as(owner).delete("/api/budget-items/" + id).statusCode()));
+                expected, Parallel.run(i -> as(owner).delete("/api/budget-items/" + id).statusCode()));
     }
 
     /** Each answer has to contain everything that was saved before it, so no two answers are the same. */
     @RepeatedTest(5)
     void tickingLinesInParallelAnswersWithTheCurrentBudget() {
         createMonth(owner, "2027-01");
-        List<String> ids = IntStream.range(0, PARALLEL)
+        List<String> ids = IntStream.range(0, Parallel.COUNT)
                 .mapToObj(i -> addItem(owner, "2027-01", RENT))
                 .toList();
         assertEquals(
-                ONE_TO_PARALLEL,
-                inParallel(i -> as(owner)
+                ONE_TO_COUNT,
+                Parallel.run(i -> as(owner)
                         .body(item("Nájem", "-1000", false, true))
                         .put("/api/budget-items/" + ids.get(i))
                         .path("items.count { it.paid }")));
@@ -414,29 +410,14 @@ class BudgetResourceTest {
     void addingLinesInParallelKeepsThemInOrder() {
         get(owner, "template").statusCode(200);
         assertEquals(
-                ONE_TO_PARALLEL,
-                inParallel(i -> as(owner)
+                ONE_TO_COUNT,
+                Parallel.run(i -> as(owner)
                         .body(RENT)
                         .post("/api/budgets/template/items")
                         .path("items.size()")));
         List<Integer> positions = QuarkusTransaction.requiringNew()
                 .call(() -> lines("template").stream().map(BudgetItem::getPosition).toList());
-        assertEquals(PARALLEL, Set.copyOf(positions).size(), () -> "positions " + positions);
-    }
-
-    /** Runs the request {@link #PARALLEL} times with the numbers from 0, and returns the results sorted. */
-    private static List<Integer> inParallel(IntFunction<Integer> request) {
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<Callable<Integer>> requests = IntStream.range(0, PARALLEL)
-                    .mapToObj(i -> (Callable<Integer>) () -> request.apply(i))
-                    .toList();
-            return executor.invokeAll(requests).stream()
-                    .map(Future::resultNow)
-                    .sorted()
-                    .toList();
-        } catch (InterruptedException e) {
-            throw new IllegalStateException(e);
-        }
+        assertEquals(Parallel.COUNT, Set.copyOf(positions).size(), () -> "positions " + positions);
     }
 
     private void assertLineIsRefused(String body) {
