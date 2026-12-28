@@ -18,6 +18,28 @@ const short = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 8 })
 /** `1 234,50 Kč` */
 export const formatCzk = (amount: number) => czk.format(amount)
 
+const change = new Intl.NumberFormat('cs-CZ', { style: 'currency', currency: 'CZK', signDisplay: 'exceptZero' })
+const size = new Intl.NumberFormat('cs-CZ', { style: 'currency', currency: 'CZK', signDisplay: 'never' })
+const PERCENT = { style: 'unit', unit: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 } as const
+const percent = new Intl.NumberFormat('cs-CZ', PERCENT)
+const percentChange = new Intl.NumberFormat('cs-CZ', { ...PERCENT, signDisplay: 'exceptZero' })
+const rough = new Intl.NumberFormat('cs-CZ', { notation: 'compact', maximumFractionDigits: 2 })
+
+/** `+1 234,50 Kč` */
+export const formatChange = (amount: number) => change.format(amount)
+
+/** `1 234,50 Kč` for a loss, too. Only next to a word that says that it is one. */
+export const formatChangeSize = (amount: number) => size.format(amount)
+
+/** `37,50 %` */
+export const formatPercent = (number: number) => percent.format(number)
+
+/** `+37,50 %` */
+export const formatPercentChange = (number: number) => percentChange.format(number)
+
+/** `1,25 mil.`, for the axis of a chart. */
+export const formatRough = (amount: number) => rough.format(amount)
+
 export const unitOf = { CZK: 'Kč', EUR: 'EUR', BTC: 'BTC' }
 
 /** Units that can be left in the text. A pasted `100 EUR` must not become 100 Kč. */

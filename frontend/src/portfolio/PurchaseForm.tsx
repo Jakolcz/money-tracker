@@ -1,5 +1,5 @@
 import { type Currency, parseUnsigned, unitOf } from '../amount.ts'
-import { today } from '../day.ts'
+import { FIRST_DAY, pastDayProblem, today } from '../day.ts'
 import { AmountField } from '../editing/AmountField.tsx'
 import { EditForm } from '../editing/EditForm.tsx'
 import { TextField } from '../editing/TextField.tsx'
@@ -12,16 +12,7 @@ type Fields = { date: string; czk: string; rate: string; quantity?: string }
 
 type Props = { currency: Currency; autoFocus: boolean; onSave: (purchase: PurchaseRequest) => Promise<void>; onClose: () => void }
 
-/** The euro did not exist before. Catches a year such as 0202, which a date field accepts. */
-const FIRST_DAY = '1999-01-01'
-
 const notAboveZero = (amount?: number) => (amount === 0 ? 'Napište částku větší než 0.' : undefined)
-
-function dateProblem(date: string) {
-  if (!date) return 'Vyplňte datum.'
-  if (date > today()) return 'Datum nemůže být v budoucnosti.'
-  return date < FIRST_DAY ? 'Zkontrolujte rok, datum je před rokem 1999.' : undefined
-}
 
 export function PurchaseForm({ currency, autoFocus, onSave, onClose }: Props) {
   const state = useEditForm<Fields>({ date: today(), czk: '', rate: '' })
@@ -37,7 +28,7 @@ export function PurchaseForm({ currency, autoFocus, onSave, onClose }: Props) {
     const rate = parseRate(fields.rate)
     const bought = parseUnsigned(quantity, currency, 10)
     const problems = {
-      date: dateProblem(fields.date),
+      date: pastDayProblem(fields.date),
       czk: czk.error ?? notAboveZero(czk.amount),
       // Only a helper, so it does not matter once the quantity is there.
       rate: fields.rate.trim() && !quantity ? (rate.error ?? notAboveZero(rate.amount)) : undefined,

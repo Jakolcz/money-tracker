@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { formatDay, today } from './day.ts'
+import { formatDay, formatDaysFromToday, today } from './day.ts'
 
 afterEach(() => vi.useRealTimers())
 
@@ -11,4 +11,14 @@ test('days are those of Prague, also just after midnight', () => {
 
 test('a date without time stays the same day', () => {
   expect(formatDay('2026-11-02')).toBe('2.\u00a011.\u00a02026')
+})
+
+test.each([
+  [368, 'za 368 dní'],
+  [1, 'zítra'],
+  [0, 'dnes'],
+  [-1, 'včera'],
+  [-5, 'před 5 dny'],
+])('%d days from today is %s', (days, expected) => {
+  expect(formatDaysFromToday(days)).toBe(expected)
 })

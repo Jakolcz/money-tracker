@@ -1,4 +1,4 @@
-import { apiWrite } from '../api/client.ts'
+import { apiFetch, apiWrite } from '../api/client.ts'
 import type { components } from '../api/schema.d.ts'
 
 type Schemas = components['schemas']
@@ -14,6 +14,8 @@ export type Line = Schemas['PortfolioItemResponse'] & { type: LineType }
 
 export const linesOf = ({ types }: Portfolio): Line[] =>
   types.flatMap(({ type, items }) => items.map((item) => ({ ...item, type })))
+
+export const loadPortfolio = () => apiFetch<Portfolio>('/api/portfolio')
 
 export const addLine = (line: LineRequest) => apiWrite<Portfolio>('POST', '/api/portfolio/items', line)
 

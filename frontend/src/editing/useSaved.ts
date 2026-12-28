@@ -31,6 +31,8 @@ export function useSaved<T>(path: string) {
   const latest = useRef<T>(undefined)
   /** The server may hold something newer than `latest`, from another device or from an answer that got lost. */
   const stale = useRef(false)
+  /** How many saves have failed so far. Not a state, so that whoever waits for a save finds out right after it. */
+  const failures = useRef(0)
 
   function show(data: T) {
     latest.current = data
@@ -84,12 +86,15 @@ export function useSaved<T>(path: string) {
           throw error
         }
       })
+    } catch (error) {
+      failures.current++
+      throw error
     } finally {
       setPending((n) => n - 1)
     }
   }
 
-  return { ...state, saving: pending > 0, outdated, reload, refresh, save }
+  return { ...state, saving: pending > 0, failures, outdated, reload, refresh, save }
 }
 
 /**
