@@ -9,8 +9,21 @@ updates:
       quarkus:
         patterns:
           - "io.quarkus*"
+      # Majors are left out on purpose: each one gets its own pull request.
+      backend:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "io.quarkus*"
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"

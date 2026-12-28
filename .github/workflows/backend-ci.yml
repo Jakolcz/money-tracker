@@ -6,17 +6,21 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/backend-ci.yml"
+  # No path filter: a required check that is skipped never reports, which would block the pull request.
   pull_request:
-    paths:
-      - "backend/**"
-      # Otherwise Dependabot's pull requests for the actions below would run no check.
-      - ".github/workflows/backend-ci.yml"
+
+# A new push cancels the older run of the same pull request. On main every commit is its own group.
+concurrency:
+  group: backend-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   test:
+    # The ruleset for main refers to this name.
+    name: Backend tests
     runs-on: ubuntu-latest
     defaults:
       run:
