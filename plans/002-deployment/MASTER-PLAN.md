@@ -6,7 +6,7 @@
 
 ## Goal
 
-`https://money.kolacek.dev` runs the shell from 001 against `https://money-api.kolacek.dev` on the Hetzner
+`https://money.kolacek.dev` runs the app against `https://money-api.kolacek.dev` on the Hetzner
 box, with nightly encrypted backups that have been restored once. Extra monthly cost: zero.
 
 ## Scope

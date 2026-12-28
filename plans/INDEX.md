@@ -13,11 +13,6 @@ Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in syn
 | [001-03 Sign-in on the backend](001-foundation/03-backend-auth.md) | Done | 001-02 | 2026-12-28 |
 | [001-04 Frontend shell](001-foundation/04-frontend-shell.md) | Done | 001-03 | 2026-12-28 |
 | [001-05 Repo safeguards](001-foundation/05-repo-safeguards.md) | Done | 001-01 | 2026-12-28 |
-| **[002 Deployment](002-deployment/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
-| [002-01 Native image build](002-deployment/01-native-image.md) | Planned | 001-03 | 2026-12-28 |
-| [002-02 Server stack and tunnel](002-deployment/02-server-stack.md) | Planned | 002-01 | 2026-12-28 |
-| [002-03 Production sign-in and frontend](002-deployment/03-frontend-and-clerk.md) | Planned | 001-04, 002-02 | 2026-12-28 |
-| [002-04 Backups](002-deployment/04-backups.md) | Planned | 002-02 | 2026-12-28 |
 | **[003 Budget](003-budget/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
 | [003-01 Budget API](003-budget/01-budget-api.md) | Planned | 001-03 | 2026-12-28 |
 | [003-02 Budget screen](003-budget/02-budget-screen.md) | Planned | 001-04, 003-01 | 2026-12-28 |
@@ -28,7 +23,13 @@ Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in syn
 | **[005 History and goal](005-history/MASTER-PLAN.md)** | Planned | 004 | 2026-12-28 |
 | [005-01 History API](005-history/01-history-api.md) | Planned | 004-02 | 2026-12-28 |
 | [005-02 History screen](005-history/02-history-screen.md) | Planned | 004-03, 005-01 | 2026-12-28 |
+| **[002 Deployment](002-deployment/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
+| [002-01 Native image build](002-deployment/01-native-image.md) | Planned | 001-03 | 2026-12-28 |
+| [002-02 Server stack and tunnel](002-deployment/02-server-stack.md) | Planned | 002-01 | 2026-12-28 |
+| [002-03 Production sign-in and frontend](002-deployment/03-frontend-and-clerk.md) | Planned | 001-04, 002-02 | 2026-12-28 |
+| [002-04 Backups](002-deployment/04-backups.md) | Planned | 002-02 | 2026-12-28 |
 | [005-03 Import from the spreadsheet](005-history/03-import.md) | Planned | 002-04, 005-01 | 2026-12-28 |
 
-Deployment comes second on purpose: memory limits, the tunnel and production sign-in are the
-unknowns, and they are cheapest to sort out while the app is still empty. 003 and 004 can swap places.
+The table is in the order of work: 001, 003, 004, 005, and deployment (002) last, as the owner decided on
+2026-12-28. Until then the app runs only on a developer's computer, so real data stays in the spreadsheet. The
+import (005-03) needs the production server and its backups, so it comes after 002.

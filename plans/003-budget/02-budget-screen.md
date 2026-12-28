@@ -8,6 +8,12 @@
 
 A month can be planned and ticked off on a phone, without touching the spreadsheet.
 
+## Context
+
+Built against the [contract in 003-01](01-budget-api.md#contract). The line with the signed-in user's id on the
+Rozpočet screen was only there to prove the sign-in; this screen replaces it. `GET /api/me` stays, because the
+token tests use it. The current month is the one in `Europe/Prague`.
+
 ## Steps
 
 1. [ ] Month view at `/` (current month) and `/rozpocet/:month`: one list with name, planned and remaining

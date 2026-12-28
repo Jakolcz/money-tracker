@@ -28,8 +28,8 @@ The right half of the tab is taken to mean:
 - a paid line is set to 0
 - the result is the balance minus everything still to be paid
 
-The formulas in [ARCHITECTURE.md](../../docs/ARCHITECTURE.md#calculations) follow from this. Confirm with the
-owner before starting 003-01.
+The formulas in [ARCHITECTURE.md](../../docs/ARCHITECTURE.md#calculations) follow from this. With the numbers in
+the spreadsheet they give exactly its result.
 
 ## Done when
 
