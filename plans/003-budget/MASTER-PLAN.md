@@ -1,6 +1,6 @@
 # 003 Budget — master plan
 
-- **Status:** Planned
+- **Status:** Done
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -33,4 +33,5 @@ the spreadsheet they give exactly its result.
 
 ## Done when
 
-One real month entered in both the spreadsheet and the app gives the same two results.
+One real month entered in both the spreadsheet and the app gives the same two results. Checked on 2026-12-28 with
+a real month through the API: both were identical. The numbers are not in this repo.
