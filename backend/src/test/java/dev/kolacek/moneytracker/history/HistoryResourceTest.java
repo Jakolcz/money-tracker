@@ -28,6 +28,7 @@ import jakarta.inject.Inject;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
@@ -55,6 +56,9 @@ class HistoryResourceTest {
     private final String owner = "user_" + UUID.randomUUID();
 
     private final String stranger = "user_" + UUID.randomUUID();
+
+    @Inject
+    HistoryRepository history;
 
     @Inject
     RateRepository rates;
@@ -271,6 +275,30 @@ class HistoryResourceTest {
         delete(owner, "2026-10-01").statusCode(200).body("snapshots", empty()).body("summary", nullValue());
     }
 
+    /** The import writes into the tables, so a wrong year can get there. It has to be possible to delete it. */
+    @Test
+    void aFutureDayCanOnlyBeDeleted() {
+        save(owner, "2026-12-01", "100").statusCode(200);
+        for (String date : List.of("2026-12-29", "9999-12-31")) {
+            save(owner, date, "1").statusCode(400);
+            delete(owner, date).statusCode(404);
+
+            QuarkusTransaction.requiringNew().run(() -> history.getEntityManager()
+                    .createNativeStatement("insert into snapshot (owner_id, date, total_czk) values (?1, ?2, 900)")
+                    .setParameter(1, owner)
+                    .setParameter(2, LocalDate.parse(date))
+                    .execute());
+            get(owner).statusCode(200).body("snapshots.date", contains(date, "2026-12-01"));
+            save(owner, date, "1").statusCode(400);
+            delete(stranger, date).statusCode(404);
+            delete(owner, date)
+                    .statusCode(200)
+                    .body("snapshots.date", contains("2026-12-01"))
+                    .body("summary.gain", equalTo(0f));
+            delete(owner, date).statusCode(404);
+        }
+    }
+
     @Test
     void acceptsTheLimits() {
         save(owner, "0001-01-01", "0").statusCode(200);
@@ -292,7 +320,6 @@ class HistoryResourceTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "2026-12-29",
                 "2026-02-29",
                 "2026-11-31",
                 "2026-1-1",
@@ -306,6 +333,7 @@ class HistoryResourceTest {
                 "0000-01-01",
                 "-4800-01-01",
                 "-999999999-01-01",
+                "+10000-01-01",
                 "+999999999-12-31",
             })
     void refusesAnInvalidDate(String date) {

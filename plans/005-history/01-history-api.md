@@ -45,7 +45,7 @@ returns the whole history, as in the budget and the portfolio.
 | `GET /api/history` | | 200 history |
 | `PUT /api/snapshots/today` | | 200 history; 409 when the portfolio is empty or has no total because a rate is missing |
 | `PUT /api/snapshots/{date}` | `total` | 200 history; adds the row or corrects it |
-| `DELETE /api/snapshots/{date}` | | 200 history; 404 when there is none |
+| `DELETE /api/snapshots/{date}` | | 200 history; 404 when there is none; also for a future date |
 | `PUT /api/goal` | `amount`, `targetDate` | 200 history |
 | `DELETE /api/goal` | | 200 history, also when there was none |
 
@@ -74,8 +74,9 @@ The example assumes that today is 2026-12-28.
 - `goal` is null when none is set. `progressPercent` and `missing` are null without snapshots. `progressPercent` is rounded
   down, so that 100 means reached, and can be above 100. `missing` is never below 0. `daysLeft` is negative after the date.
 - Percentages have two decimals. Except where null is mentioned, every field is always present.
-- 400 for: a malformed or future date, a date before year 1, a `total` below 0, an `amount` not above 0, either of them with
-  more than 2 decimals or 12 digits before them, a `targetDate` before today.
+- 400 for: a malformed date, one outside the years 1 to 9999, a future date in `PUT`, a `total` below 0, an `amount` not
+  above 0, either of them with more than 2 decimals or 12 digits before them, a `targetDate` before today or after the
+  year 9999. `DELETE` takes a future date, so that a typing error from the import can be removed.
 
 ## Steps
 
@@ -94,10 +95,10 @@ The example assumes that today is 2026-12-28.
 
 ## Notes
 
-- The contract is unchanged. One thing that it leaves open is a 400 as well: a `targetDate` after the year 9999. It is
-  not `yyyy-MM-dd`, and the largest years do not fit into the database.
-- The rules for `{date}` are the same for `PUT` and `DELETE`, so deleting a future date is a 400 and not a 404. Without
-  them, Postgres refused to look for some of the dates and the answer was a 500.
+- Two things were added to the contract. No date can be after the year 9999: it would not be `yyyy-MM-dd`, and the
+  largest years do not fit into the database, not even when only looking for them. And `DELETE` takes a future date. The
+  import writes straight into the tables, and a row in the future would stay the latest one and spoil the summary and
+  the goal.
 - Every change takes the same lock per owner as a change of the portfolio. Saves of one day therefore wait for each
   other, and a snapshot also waits for a change of the portfolio that is being saved, and contains it.
 - `PortfolioService.total` returns a `PortfolioTotal`: the total and the totals per type, all from the one answer that the

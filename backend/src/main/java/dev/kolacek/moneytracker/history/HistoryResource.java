@@ -67,11 +67,13 @@ class HistoryResource {
     @Path("/snapshots/{date}")
     public HistoryResponse saveSnapshot(String date, @NotNull @Valid SnapshotRequest request) {
         LocalDate day = day(date);
+        require(!day.isAfter(today()));
         history.lock(jwt.getSubject());
         save(day, snapshot -> snapshot.correct(request.total()));
         return get();
     }
 
+    /** Also a future day: the import does not come through here, and a wrong date must not stay forever. */
     @DELETE
     @Path("/snapshots/{date}")
     public HistoryResponse deleteSnapshot(String date) {
@@ -124,12 +126,11 @@ class HistoryResource {
         return LocalDate.now(clock.withZone(ZoneId.of("Europe/Prague")));
     }
 
-    /** A day that can have a snapshot. */
-    private LocalDate day(String date) {
+    private static LocalDate day(String date) {
         try {
             LocalDate day = LocalDate.parse(date);
-            // Postgres has no year 0, and no dates at all long before it.
-            require(!day.isAfter(today()) && day.getYear() > 0);
+            // Postgres has no year 0, and no dates at all long before it or long after the year 9999.
+            require(day.getYear() > 0 && day.getYear() <= 9999);
             return day;
         } catch (DateTimeParseException e) {
             throw new BadRequestException(e);
