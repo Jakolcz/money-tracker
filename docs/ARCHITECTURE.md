@@ -118,7 +118,7 @@ JSON under `/api`, every endpoint needs a valid token. `{key}` is `template` or 
 | --- | --- |
 | `GET /budgets`, `GET /budgets/{key}` | List of months; one budget with computed totals |
 | `POST /budgets/{yyyy-MM}` | Create a month as a copy of the template |
-| `PATCH /budgets/{key}` | Set weeks, weeks left, balance |
+| `PUT /budgets/{key}` | Set weeks, weeks left, balance |
 | `POST /budgets/{key}/items`, `PUT` / `DELETE /budget-items/{id}` | Edit lines |
 | `GET /portfolio` | Lines, totals per type, grand total, rates used |
 | `POST /portfolio/items`, `PUT` / `DELETE /portfolio/items/{id}` | Edit lines |
