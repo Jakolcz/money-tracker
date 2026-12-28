@@ -1,4 +1,4 @@
-import { type Ref, type SubmitEvent, useRef, useState } from 'react'
+import { type Dispatch, type Ref, type SetStateAction, type SubmitEvent, useRef, useState } from 'react'
 import { parseAmount } from '../amount.ts'
 import { Button } from '../Button.tsx'
 import { saveErrorText } from '../errorText.ts'
@@ -8,24 +8,26 @@ type Props = {
   saved: string
   /** What was typed and is not saved yet. */
   draft?: string
-  onDraft: (update: (current?: string) => string | undefined) => void
+  onDraft: Dispatch<SetStateAction<string | undefined>>
   onSave: (balance: number | null) => Promise<void>
+  /** Saving without a change says that the balance is right. */
+  onConfirm: () => void
   inputRef: Ref<HTMLInputElement>
 }
 
-export function BalanceForm({ saved, draft, onDraft, onSave, inputRef }: Props) {
+export function BalanceForm({ saved, draft, onDraft, onSave, onConfirm, inputRef }: Props) {
   const [error, setError] = useState<string>()
   const saveButton = useRef<HTMLButtonElement>(null)
-  const unsaved = draft !== undefined && draft !== saved
+  const unsaved = draft !== undefined
 
   function discard() {
-    onDraft(() => undefined)
+    onDraft(undefined)
     setError(undefined)
   }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault()
-    if (!unsaved) return discard()
+    if (!unsaved) return onConfirm()
     const parsed: { amount?: number | null; error?: string } = draft.trim() ? parseAmount(draft) : { amount: null }
     setError(parsed.error)
     if (parsed.amount === undefined) return
@@ -46,7 +48,10 @@ export function BalanceForm({ saved, draft, onDraft, onSave, inputRef }: Props) 
         label="Zůstatek na účtu (Kč)"
         signed
         value={draft ?? saved}
-        onChange={(text) => onDraft(() => text)}
+        onChange={(text) => {
+          if (text === saved) discard()
+          else onDraft(text)
+        }}
         error={error}
       >
         <Button ref={saveButton} type="submit" look={unsaved ? 'primary' : 'secondary'}>

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client.ts'
 import { type Budget, enqueue, getBudget } from './api.ts'
-import { hasUnsaved } from './unsaved.ts'
 
 /** Sends a change and shows the budget from the answer. Rejects when the change was not saved. */
 export type Save = (request: (budget: Budget) => Promise<Budget>) => Promise<void>
+
+/** Elements mark themselves with `data-unsaved` while they hold something that is not on the server. */
+export const hasUnsaved = () => document.querySelector('[data-unsaved]') !== null
 
 /** Only a 4xx is certain. After anything else, such as a lost answer, the change may have been saved. */
 export const isRefused = (error: unknown) =>
@@ -93,24 +95,25 @@ export function useBudget(key: string) {
 
 /**
  * For controls that save right away. Shows the chosen value until its save ends; then the server's answer shows or,
- * after a failure, the old value and an error.
+ * after a failure, the old value and an error. The error goes away when the value turns out to be saved after all.
  */
 export function useChoice<T>(saved: T, send: (value: T) => Promise<void>) {
   const [choice, setChoice] = useState<{ value: T }>()
-  const [error, setError] = useState<unknown>()
+  const [failure, setFailure] = useState<{ value: T; error: unknown }>()
+  if (failure && failure.value === saved) setFailure(undefined)
 
   async function choose(value: T) {
     const mine = { value }
     setChoice(mine)
-    setError(undefined)
+    setFailure(undefined)
     try {
       await send(value)
-      setError(undefined)
-    } catch (failure) {
-      setError(failure)
+      setFailure(undefined)
+    } catch (error) {
+      setFailure({ value, error })
     }
     setChoice((current) => (current === mine ? undefined : current))
   }
 
-  return { value: choice ? choice.value : saved, error, choose }
+  return { value: choice ? choice.value : saved, error: failure?.error, choose }
 }

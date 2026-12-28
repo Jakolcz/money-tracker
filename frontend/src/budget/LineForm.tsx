@@ -5,46 +5,49 @@ import { saveErrorText } from '../errorText.ts'
 import { AmountField } from './AmountField.tsx'
 import type { Line, LineRequest } from './api.ts'
 import { ErrorNote } from './ErrorNote.tsx'
-import { useDraft } from './unsaved.ts'
 
-type Fields = { name: string; income: boolean; amount: string; weekly: boolean; note: string }
+/** `income` is missing when nothing says which it is: a zero has no sign. */
+type Fields = { name: string; income?: boolean; amount: string; weekly: boolean; note: string }
 
 type Props = {
   /** Missing for a new line. */
   line?: Line
-  draftName: string
   onSave: (fields: Omit<LineRequest, 'paid'>) => Promise<void>
-  onSaved: () => void
   onDelete?: () => Promise<void>
   onClose: () => void
 }
 
-export function LineForm({ line, draftName, onSave, onSaved, onDelete, onClose }: Props) {
+export function LineForm({ line, onSave, onDelete, onClose }: Props) {
   const id = useId()
   /** Only what was changed, so that the rest follows the line when it is loaded again. */
-  const [draft, setDraft] = useDraft<Partial<Fields>>(draftName)
-  const [errors, setErrors] = useState<{ name?: string; amount?: string; save?: string }>({})
+  const [draft, setDraft] = useState<Partial<Fields>>({})
+  const [errors, setErrors] = useState<{ name?: string; kind?: string; amount?: string; save?: string }>({})
   const [saving, setSaving] = useState(false)
 
   const saved: Fields = {
     name: line?.name ?? '',
-    income: line ? line.amount > 0 : false,
+    income: line?.amount === 0 ? undefined : !!line && line.amount > 0,
     amount: line ? formatAmount(Math.abs(line.amount)) : '',
     weekly: line?.weekly ?? false,
     note: line?.note ?? '',
   }
   const fields = { ...saved, ...draft }
-  const unsaved = (Object.keys(saved) as (keyof Fields)[]).some((field) => fields[field] !== saved[field])
+  const unsaved = Object.keys(draft).length > 0
 
-  const change = (part: Partial<Fields>) => !saving && setDraft((current) => ({ ...current, ...part }))
+  function change<F extends keyof Fields>(field: F, value: Fields[F]) {
+    if (saving) return
+    const next = { ...draft, [field]: value }
+    // Typed and taken back is not a change.
+    if (value === saved[field]) delete next[field]
+    setDraft(next)
+  }
 
-  async function run(action: () => Promise<void>, onDone?: () => void) {
+  /** On success the parent takes this form away, so only a failure is left to handle. */
+  async function run(action: () => Promise<void>) {
     setSaving(true)
     setErrors({})
     try {
       await action()
-      setDraft(() => undefined)
-      onDone?.()
     } catch (failure) {
       setErrors({ save: saveErrorText(failure) })
       setSaving(false)
@@ -60,18 +63,19 @@ export function LineForm({ line, draftName, onSave, onSaved, onDelete, onClose }
     const amountError = /^\s*[-−]/.test(fields.amount)
       ? 'Částku napište bez minusu a nad ní vyberte výdaj, nebo příjem.'
       : parsed.error
-    if (!name || amountError || parsed.amount === undefined) {
-      setErrors({ name: name ? undefined : 'Napište název.', amount: amountError })
-      event.currentTarget.querySelector<HTMLElement>(`[name=${name ? 'amount' : 'name'}]`)?.focus()
+    const kindError = parsed.amount && fields.income === undefined ? 'Vyberte výdaj, nebo příjem.' : undefined
+    if (!name || kindError || amountError || parsed.amount === undefined) {
+      setErrors({ name: name ? undefined : 'Napište název.', kind: kindError, amount: amountError })
+      const first = !name ? 'name' : kindError ? 'kind' : 'amount'
+      event.currentTarget.querySelector<HTMLElement>(`[name=${first}]`)?.focus()
       return
     }
     const amount = fields.income ? parsed.amount : -parsed.amount
-    void run(() => onSave({ name, amount, weekly: fields.weekly, note: fields.note.trim() || null }), onSaved)
+    void run(() => onSave({ name, amount, weekly: fields.weekly, note: fields.note.trim() || null }))
   }
 
   function close() {
     if (!line && unsaved && !window.confirm('Opravdu zahodit rozepsaný řádek?')) return
-    setDraft(() => undefined)
     onClose()
   }
 
@@ -94,40 +98,43 @@ export function LineForm({ line, draftName, onSave, onSaved, onDelete, onClose }
           autoFocus={!line}
           readOnly={saving}
           value={fields.name}
-          onChange={(event) => change({ name: event.target.value })}
+          onChange={(event) => change('name', event.target.value)}
           aria-invalid={errors.name ? true : undefined}
           aria-describedby={errors.name && `${id}-name-error`}
           className="mt-1 h-11 w-full rounded border border-neutral-500 px-3 aria-invalid:border-red-800"
         />
         {errors.name && <ErrorNote id={`${id}-name-error`}>{errors.name}</ErrorNote>}
       </div>
-      <div role="radiogroup" aria-label="Druh" className="flex gap-6">
-        {[false, true].map((income) => (
-          <label key={String(income)} className="flex min-h-11 items-center gap-2">
-            <input
-              type="radio"
-              name="kind"
-              checked={fields.income === income}
-              onChange={() => change({ income })}
-              className="size-5 shrink-0 accent-teal-800"
-            />
-            {income ? 'Příjem' : 'Výdaj'}
-          </label>
-        ))}
+      <div>
+        <div role="radiogroup" aria-label="Druh" aria-describedby={errors.kind && `${id}-kind-error`} className="flex gap-6">
+          {[false, true].map((income) => (
+            <label key={String(income)} className="flex min-h-11 items-center gap-2">
+              <input
+                type="radio"
+                name="kind"
+                checked={fields.income === income}
+                onChange={() => change('income', income)}
+                className="size-5 shrink-0 accent-teal-800"
+              />
+              {income ? 'Příjem' : 'Výdaj'}
+            </label>
+          ))}
+        </div>
+        {errors.kind && <ErrorNote id={`${id}-kind-error`}>{errors.kind}</ErrorNote>}
       </div>
       <AmountField
         label="Částka (Kč)"
         autoFocus={!!line}
         readOnly={saving}
         value={fields.amount}
-        onChange={(amount) => change({ amount })}
+        onChange={(amount) => change('amount', amount)}
         error={errors.amount}
       />
       <label className="flex min-h-11 items-center gap-3">
         <input
           type="checkbox"
           checked={fields.weekly}
-          onChange={(event) => change({ weekly: event.target.checked })}
+          onChange={(event) => change('weekly', event.target.checked)}
           className="size-6 shrink-0 accent-teal-800"
         />
         Platí se každý týden
@@ -140,7 +147,7 @@ export function LineForm({ line, draftName, onSave, onSaved, onDelete, onClose }
           autoComplete="off"
           readOnly={saving}
           value={fields.note}
-          onChange={(event) => change({ note: event.target.value })}
+          onChange={(event) => change('note', event.target.value)}
           className="mt-1 h-11 w-full rounded border border-neutral-500 px-3"
         />
       </div>

@@ -1,31 +1,17 @@
 // @vitest-environment happy-dom
-import { act, useSyncExternalStore } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App.tsx'
 import { stubApi } from './stubApi.ts'
-import { hasUnsaved } from './unsaved.ts'
-
-const clerk = vi.hoisted(() => ({ signedIn: true, expireAt: new Date(0), listeners: new Set<() => void>() }))
-
-const useSignedIn = () =>
-  useSyncExternalStore(
-    (listener) => {
-      clerk.listeners.add(listener)
-      return () => clerk.listeners.delete(listener)
-    },
-    () => clerk.signedIn,
-  )
+import { hasUnsaved } from './useBudget.ts'
 
 vi.mock('@clerk/react', () => ({
   getToken: async () => 'test-token',
-  useAuth: () => ({ userId: 'user_1' }),
-  useSession: () => ({ isLoaded: true, session: useSignedIn() ? { expireAt: clerk.expireAt } : null }),
   ClerkLoading: () => null,
   ClerkFailed: () => null,
-  Show: ({ when, children }: { when: string; children: React.ReactNode }) =>
-    (when === 'signed-in') === useSignedIn() ? children : null,
+  Show: ({ when, children }: { when: string; children: React.ReactNode }) => (when === 'signed-in' ? children : null),
   UserButton: () => null,
   SignIn: () => null,
   Waitlist: () => null,
@@ -42,8 +28,6 @@ const fetchMock = vi.fn<typeof fetch>()
 const confirm = vi.fn<(text?: string) => boolean>()
 
 beforeEach(() => {
-  sessionStorage.clear()
-  Object.assign(clerk, { signedIn: true, expireAt: new Date('2027-01-20T12:00:00Z') })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.useFakeTimers({ now: new Date('2027-01-15T12:00:00Z'), toFake: ['Date'] })
   api = stubApi({ '2027-01': { weeks: 4, weeksLeft: 3, balance: 5000, items: [{ ...salary }, { ...rent }, { ...food }] } })
@@ -494,14 +478,35 @@ test('the bar says when the total does not count with the balance on the account
 
   await click('Zaplaceno: Nájem')
   await settle()
-  expect(note()).toBe('Upravte i zůstatek na účtu')
-  await click('Upravte i zůstatek')
+  expect(note()).toBe('Zkontrolujte i zůstatek na účtu')
+  await click('Zkontrolujte i zůstatek')
   expect(document.activeElement).toBe(control('Zůstatek na účtu'))
 
   await type('Zůstatek na účtu', '2000')
   expect(note()).toBe('Nový zůstatek zatím není uložený.')
   await submit('Zůstatek na účtu')
   expect(note()).toBe('')
+
+  // The balance may already be right. Saying so sends nothing, because the number here may be an old one.
+  await click('Přijato: Výplata')
+  await settle()
+  expect(note()).toBe('Zkontrolujte i zůstatek na účtu')
+  const sent = writes().length
+  await submit('Zůstatek na účtu')
+  expect(note()).toBe('')
+  expect(writes()).toHaveLength(sent)
+
+  await click('Přijato: Výplata')
+  await settle()
+  expect(note()).toBe('')
+})
+
+test('without a balance, a tick asks for nothing more', async () => {
+  api.budgets['2027-01'].balance = null
+  await open('/')
+  await click('Zaplaceno: Nájem')
+  await settle()
+  expect(document.querySelectorAll('[role=status]')[1].textContent).toBe('')
 })
 
 test('an unsaved balance can be taken back, by hand or with a button', async () => {
@@ -574,63 +579,14 @@ test('leaving or closing the page while a tick is on its way asks first', async 
   expect(wouldAsk()).toBe(true)
 })
 
-async function setSignedIn(signedIn: boolean) {
-  await act(async () => {
-    clerk.signedIn = signedIn
-    clerk.listeners.forEach((listener) => listener())
-  })
-  await settle()
-}
-
-const drafts = () => Object.keys(sessionStorage).filter((key) => key.startsWith('draft:'))
-
-test('typed text is back after the sign-in expired and the user signed in again', async () => {
+test('an expired sign-in is named and keeps what was typed', async () => {
   await open('/')
   await type('Zůstatek na účtu', '6000')
-  await click('Upravit řádek Nájem')
-  await type('Částka', '3100')
   fetchMock.mockResolvedValue(new Response(null, { status: 401 }))
   await submit('Zůstatek na účtu')
+
   expect(alerts()).toEqual([expect.stringContaining('Přihlášení vypršelo')])
-
-  vi.setSystemTime(clerk.expireAt)
-  await setSignedIn(false)
-  expect(document.querySelectorAll('form')).toHaveLength(0)
-  // The page may also be loaded again before the next sign-in.
-  await act(async () => root.unmount())
-  root = createRoot(document.body.firstElementChild!)
-  await open('/')
-  fetchMock.mockImplementation(api.fetch)
-  clerk.expireAt = new Date('2027-01-27T12:00:00Z')
-  await setSignedIn(true)
-
   expect(control('Zůstatek na účtu').value).toBe('6000')
-  expect([control('Název').value, control('Částka').value]).toEqual(['Nájem', '3100'])
-  await submit('Částka')
-  await submit('Zůstatek na účtu')
-  expect(api.budgets['2027-01']).toMatchObject({ balance: 6000, items: [salary, { ...rent, amount: -3100 }, food] })
-  expect(drafts()).toEqual([])
-})
-
-test('signing out drops typed text', async () => {
-  await open('/')
-  await type('Zůstatek na účtu', '6000')
-  await click('Přidat řádek')
-  await type('Název', 'Dárek')
-  expect(drafts()).toHaveLength(2)
-
-  await setSignedIn(false)
-  expect(drafts()).toEqual([])
-  await setSignedIn(true)
-  expect(control('Zůstatek na účtu').value.replace(/\s/g, ' ')).toBe('5 000,00')
-  expect(control('Přidat řádek')).toBeTruthy()
-})
-
-test('typed text is dropped when nothing says that the sign-in expired', async () => {
-  sessionStorage.setItem('draft:user_1:balance:2027-01', '"6000"')
-  clerk.signedIn = false
-  await open('/')
-  expect(drafts()).toEqual([])
 })
 
 test('leaving unsaved text on purpose drops it', async () => {
@@ -823,4 +779,134 @@ test('an edit of a line that was deleted elsewhere keeps the text until the form
   await click('Zrušit')
   await settle()
   expect(document.querySelectorAll('li')).toHaveLength(2)
+})
+
+test('an edited income stays an income', async () => {
+  await open('/')
+  await click('Upravit řádek Výplata')
+  expect(control('Příjem').checked).toBe(true)
+  await type('Částka', '11000')
+  await submit('Částka')
+  expect(api.budgets['2027-01'].items[0].amount).toBe(11000)
+})
+
+test('a line planned as 0 does not say what it is, so another amount needs a choice', async () => {
+  api.budgets['2027-01'].items[0].amount = 0
+  await open('/')
+  await click('Upravit řádek Výplata')
+  expect([control('Výdaj').checked, control('Příjem').checked]).toEqual([false, false])
+  await type('Částka', '5000')
+  await submit('Částka')
+  expect(alerts()).toEqual([expect.stringContaining('Vyberte výdaj, nebo příjem')])
+  expect(document.activeElement).toBe(control('Výdaj'))
+  expect(writes()).toEqual([])
+
+  await click('Příjem')
+  await submit('Částka')
+  expect(api.budgets['2027-01'].items[0].amount).toBe(5000)
+})
+
+test('a line planned as 0 can be renamed without a choice', async () => {
+  api.budgets['2027-01'].items[0].amount = 0
+  await open('/')
+  await click('Upravit řádek Výplata')
+  await type('Název', 'Prémie')
+  await submit('Název')
+  expect(api.budgets['2027-01'].items[0]).toMatchObject({ name: 'Prémie', amount: 0 })
+})
+
+test('an edit sends only what was changed, over what another device has saved', async () => {
+  await open('/')
+  await click('Upravit řádek Nájem')
+  await type('Poznámka', 'do patnáctého')
+  Object.assign(api.budgets['2027-01'].items[1], { name: 'Bydlení', amount: -9000, weekly: true })
+  await comeBack()
+  expect(control('Poznámka').value).toBe('do patnáctého')
+  await submit('Poznámka')
+
+  expect(api.budgets['2027-01'].items[1]).toEqual({
+    ...rent, name: 'Bydlení', amount: -9000, weekly: true, note: 'do patnáctého',
+  })
+})
+
+test('text that was typed and taken back leaves nothing behind', async () => {
+  await open('/')
+  const saved = control('Zůstatek na účtu').value
+  await type('Zůstatek na účtu', '6')
+  await type('Zůstatek na účtu', saved)
+  await click('Upravit řádek Nájem')
+  await type('Název', 'Nájemx')
+  await type('Název', 'Nájem')
+  api.budgets['2027-01'].balance = 1000
+  api.budgets['2027-01'].items[1].name = 'Bydlení'
+  await comeBack()
+
+  expect(control('Zůstatek na účtu').value.replace(/\s/g, ' ')).toBe('1 000,00')
+  expect(control('Název').value).toBe('Bydlení')
+})
+
+test('a tick or a step that was saved without an answer loses its error once that is known', async () => {
+  await open('/')
+  loseAnswers(() => Promise.reject(new TypeError('Failed to fetch')))
+  await click('Zaplaceno: Nájem')
+  await settle()
+  expect(control('Zaplaceno: Nájem').checked).toBe(false)
+  expect(alerts()).toHaveLength(1)
+
+  // This save loads the budget first, which settles the tick, and then loses its own answer.
+  await click('Zbývá týdnů: ubrat')
+  await settle()
+  expect(control('Zaplaceno: Nájem').checked).toBe(true)
+  expect(alerts()).toHaveLength(1)
+
+  await comeBack()
+  expect(control('Zaplaceno: Nájem').checked).toBe(true)
+  expect(document.querySelector('output')?.textContent).toBe('2')
+  expect(alerts()).toEqual([])
+})
+
+test('after a lost answer, the next save starts from what the server has', async () => {
+  await open('/')
+  loseAnswers(() => Promise.reject(new TypeError('Failed to fetch')))
+  await click('Zbývá týdnů: ubrat')
+  await settle()
+  fetchMock.mockReset().mockImplementation(api.fetch)
+  await type('Zůstatek na účtu', '6000')
+  await submit('Zůstatek na účtu')
+  expect(writes()).toEqual([{ weeks: 4, weeksLeft: 2, balance: 6000 }])
+
+  // Once is enough.
+  const calls = fetchMock.mock.calls.length
+  await click('Zaplaceno: Nájem')
+  await settle()
+  expect(fetchMock).toHaveBeenCalledTimes(calls + 1)
+})
+
+test('a form whose line was deleted elsewhere does not go away silently', async () => {
+  await open('/')
+  await click('Upravit řádek Nájem')
+  await type('Název', 'Bydlení')
+  await click('Zaplaceno: Jídlo')
+  await settle()
+  expect(control('Název').value).toBe('Bydlení')
+
+  api.budgets['2027-01'].items.splice(1, 1)
+  await click('Přijato: Výplata')
+  await settle()
+  expect(document.querySelectorAll('form[aria-label]')).toHaveLength(0)
+  expect(alerts()).toEqual([expect.stringContaining('Řádek „Nájem“ už na serveru není')])
+})
+
+test('deleting a line or leaving with an open form says nothing about a lost line', async () => {
+  await open('/')
+  await click('Upravit řádek Nájem')
+  await click('Smazat')
+  await settle()
+  expect(alerts()).toEqual([])
+
+  await click('Upravit řádek Jídlo')
+  const calls = fetchMock.mock.calls.length
+  await click('Upravit šablonu')
+  await settle()
+  expect(fetchMock.mock.calls.slice(calls).map(([url]) => url)).toEqual([expect.stringContaining('/template')])
 })

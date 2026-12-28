@@ -1,14 +1,12 @@
 import { ClerkFailed, ClerkLoading, Show, SignIn, Waitlist } from '@clerk/react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { MonthPage, TemplatePage } from './budget/BudgetPages.tsx'
-import { useDraftsEndWithSignOut } from './budget/unsaved.ts'
 import { Layout } from './Layout.tsx'
 import { Message } from './Message.tsx'
 import { Screen } from './Screen.tsx'
 
 export function App() {
   const { pathname } = useLocation()
-  useDraftsEndWithSignOut()
 
   return (
     <>

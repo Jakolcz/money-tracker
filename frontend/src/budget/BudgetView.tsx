@@ -7,16 +7,14 @@ import { BalanceForm } from './BalanceForm.tsx'
 import { ErrorNote } from './ErrorNote.tsx'
 import { LineRow } from './LineRow.tsx'
 import { Stepper } from './Stepper.tsx'
-import { dropDrafts, hasUnsaved, useDraft } from './unsaved.ts'
-import type { Save } from './useBudget.ts'
+import { hasUnsaved, type Save } from './useBudget.ts'
 
 type Props = { budget: Budget; saving: boolean; outdated: boolean; save: Save; refresh: () => Promise<void> }
 
 /** One month, or the template, which has no payments and no balance. */
 export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
   const template = budget.key === 'template'
-  const [balanceDraft, setBalanceDraft] = useDraft<string>(`balance:${budget.key}`)
-  const savedBalance = budget.balance == null ? '' : formatAmount(budget.balance)
+  const [balanceDraft, setBalanceDraft] = useState<string>()
   /** Something was ticked since the balance was last saved. */
   const [balanceOld, setBalanceOld] = useState(false)
   /** Name of a line that turned out to be deleted elsewhere. */
@@ -24,12 +22,12 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
   const balanceInput = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  useBlocker(({ currentLocation, nextLocation }) => {
-    if (currentLocation.pathname === nextLocation.pathname || !hasUnsaved()) return false
-    if (!window.confirm('Některé změny ještě nejsou uložené. Opravdu odejít?')) return true
-    dropDrafts()
-    return false
-  })
+  useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname &&
+      hasUnsaved() &&
+      !window.confirm('Některé změny ještě nejsou uložené. Opravdu odejít?'),
+  )
   useBeforeUnload((event) => {
     if (hasUnsaved()) event.preventDefault()
   })
@@ -54,11 +52,11 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
   )
 
   let balanceNote: ReactNode
-  if (balanceDraft !== undefined && balanceDraft !== savedBalance) balanceNote = 'Nový zůstatek zatím není uložený.'
+  if (balanceDraft !== undefined) balanceNote = 'Nový zůstatek zatím není uložený.'
   else if (balanceOld) {
     balanceNote = (
       <button type="button" className="underline" onClick={() => balanceInput.current?.focus()}>
-        Upravte i zůstatek na účtu
+        Zkontrolujte i zůstatek na účtu
       </button>
     )
   }
@@ -94,13 +92,14 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
         {!template && (
           <>
             <BalanceForm
-              saved={savedBalance}
+              saved={budget.balance == null ? '' : formatAmount(budget.balance)}
               draft={balanceDraft}
               onDraft={setBalanceDraft}
               onSave={async (balance) => {
                 await save((current) => updateBudget(current, { balance }))
                 setBalanceOld(false)
               }}
+              onConfirm={() => setBalanceOld(false)}
               inputRef={balanceInput}
             />
             <Stepper
@@ -143,8 +142,10 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
               onTicked={() => setBalanceOld(budget.balance != null)}
               onDeleted={() => heading.current?.focus()}
               onGone={() => {
+                // The row may be going away with the whole page.
+                if (!heading.current) return
                 setGone(line.name)
-                heading.current?.focus()
+                heading.current.focus()
                 refresh().catch(() => {})
               }}
             />
@@ -152,7 +153,7 @@ export function BudgetView({ budget, saving, outdated, save, refresh }: Props) {
         </ul>
       )}
 
-      <AddLine budgetKey={budget.key} save={save} refresh={refresh} />
+      <AddLine save={save} refresh={refresh} />
       {/* Set once a month at most, so on a phone it must not push the lines down. */}
       {!template && <div className="mt-8 max-w-md">{weeksInMonth}</div>}
     </div>

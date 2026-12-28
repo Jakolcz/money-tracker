@@ -12,7 +12,7 @@ export function errorText(error: unknown) {
   if (!status) return 'Server neodpovídá. Zkontrolujte připojení a zkuste to znovu.'
   if (status < 400) return 'Server poslal odpověď, které aplikace nerozumí. Zkuste to znovu.'
   if (status === 400) return 'Server údaje odmítl. Zkontrolujte, co jste vyplnili.'
-  if (status === 401) return 'Přihlášení vypršelo. Načtěte stránku znovu a přihlaste se, napsaný text tu zůstane.'
+  if (status === 401) return 'Přihlášení vypršelo. Neuložený text si opište, načtěte stránku znovu a přihlaste se.'
   if (status === 404) return 'Na serveru už to není, nejspíš to mezitím někdo smazal.'
   return `Server vrátil chybu ${status}. Zkuste to znovu.`
 }

@@ -51,12 +51,14 @@ token tests use it. The current month is the one in `Europe/Prague`.
   instead. Both keep an old tab from undoing changes made on another device.
 - After a failure that is not a 4xx, a new line may have been saved. The list is loaded before it can be sent again.
 - If loading it again fails, a note says that the numbers may be old.
-- Unsaved text is kept in `sessionStorage`, under the user's id. The page goes away when the sign-in expires, and a
-  phone may drop a tab in the background. Clerk does not say why a sign-in ended: other tabs get the same message for
-  signing out and for an expiry. So the text stays only when the session's own `expireAt` has passed, and is dropped in
-  every other case. A real expiry and a real signing out were not tried, only simulated.
+- Unsaved text lives only as long as the screen is open. It survives failed saves and loading the data again, but not a
+  reload of the page or an expired sign-in. Keeping it in the browser's storage was tried and removed: amounts would
+  stay there after signing out, and restored drafts got in the way of newer data.
+- An edit sends only the changed fields, on top of the line as the server has it now.
+- A line planned as 0 has no sign, so nothing is preselected and another amount asks for Výdaj or Příjem.
 - Leaving with something unsaved asks first. The router was switched to `createBrowserRouter` for this, because
   `useBlocker` needs it.
-- A tick raises the total until the balance is updated too, so the bar on top asks for it.
+- A tick raises the total until the balance is updated too, so the bar on top asks to check it. Uložit without a change
+  confirms that the balance is right; it sends nothing, because the number shown may be old.
 - `happy-dom` was added for tests, because the typed text and the focus exist only in a DOM.
 - `GET /api/budgets` is not used by this screen: the links go to the previous and next month, existing or not.

@@ -7,7 +7,6 @@ import { currentMonth, monthName } from './budget/month.ts'
 const clerk = vi.hoisted(() => ({ state: 'signed-in' }))
 
 vi.mock('@clerk/react', () => ({
-  useSession: () => ({ isLoaded: false }),
   ClerkLoading: () => null,
   ClerkFailed: () => null,
   Show: ({ when, children }: { when: string; children: React.ReactNode }) => (when === clerk.state ? children : null),
