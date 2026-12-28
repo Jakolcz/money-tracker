@@ -11,7 +11,7 @@ totals per type and overall are right.
 
 ## Scope
 
-In: portfolio lines, automatic EUR and BTC rates, purchase log, composition chart.
+In: portfolio lines, automatic EUR and BTC rates, purchase log, share of each type.
 Out: individual stocks with live prices, selling, taxes, other currencies.
 
 ## Sub-plans, in order

@@ -84,7 +84,8 @@ the balance and as remaining.
 **Portfolio**
 
 - quantity(line) = `amount` + Σ purchases, so a line can be typed by hand, logged, or both
-- value(line) = quantity × rate; the rate of CZK is 1
+- value(line) = quantity × rate, rounded to 2 decimals; the rate of CZK is 1. Totals add up the rounded values, so
+  the numbers on the screen always add up
 - average purchase price = Σ `czk` / Σ `quantity`, purchases only
 - If a rate is missing, the affected line has no value and **no total is returned**. A total that
   silently skips a line is worse than none.
@@ -120,9 +121,9 @@ JSON under `/api`, every endpoint needs a valid token. `{key}` is `template` or 
 | `POST /budgets/{yyyy-MM}` | Create a month as a copy of the template |
 | `PUT /budgets/{key}` | Set weeks, weeks left, balance |
 | `POST /budgets/{key}/items`, `PUT` / `DELETE /budget-items/{id}` | Edit lines |
-| `GET /portfolio` | Lines, totals per type, grand total, rates used |
+| `GET /portfolio` | Lines with their purchases, totals per type, grand total, rates |
 | `POST /portfolio/items`, `PUT` / `DELETE /portfolio/items/{id}` | Edit lines |
-| `GET` / `POST /portfolio/items/{id}/purchases`, `DELETE /purchases/{id}` | Purchase log |
+| `POST /portfolio/items/{id}/purchases`, `DELETE /purchases/{id}` | Purchase log |
 | `GET /history` | Snapshots with changes, summary, goal progress |
 | `PUT /snapshots/today` | Save today's portfolio total (repeating it overwrites) |
 | `PUT` / `DELETE /snapshots/{date}` | Correct or remove a row |
