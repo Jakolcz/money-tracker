@@ -43,9 +43,10 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
 - Blocked: step 2 and the stale-types check in step 5 wait for the merge of 001-03. Until then
   `src/api/client.ts` holds one hand-written type, `Me`, marked as temporary. The rest of step 5 works.
 - GitHub checks `dependabot.yml` on the pull request, and it passed there.
-- Step 4 is built and was checked at 375 px and 1280 px, also with the keyboard only, but with a stub in place
-  of Clerk and the API. Still open until the Clerk application exists: a real sign-in, the id from the real
-  `/api/me`, and the link from the sign-in form to the waitlist at `/cekaci-listina`.
+- Step 4 is built. The signed-in pages were checked at 375 px and 1280 px, also with the keyboard only, with a
+  stub in place of Clerk and the API. The sign-in and waitlist forms were checked with the real Clerk
+  development instance. Still open: a real sign-in, the id from the real `/api/me`, and the link from the
+  sign-in form to `/cekaci-listina`, which Clerk shows only in waitlist mode (001-03, step 1).
 - The API client uses the standalone `getToken` from `@clerk/react`, so callers do not pass a token around.
 - `strict` is set in both `tsconfig` files. The Vite template leaves it out because TypeScript 6 and later turn
   it on by default; 5.x does not.
