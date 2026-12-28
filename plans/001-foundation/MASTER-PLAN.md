@@ -11,7 +11,7 @@ Quarkus backend. Nothing of the 2025 prototype is left. Everything runs locally 
 
 ## Scope
 
-In: repo layout, backend stack swap, token checks, frontend skeleton, CI for both.
+In: repo layout, backend stack swap, token checks, frontend skeleton, CI for both, repo safeguards.
 Out: hosting (002) and any budget or portfolio feature.
 
 ## Sub-plans, in order
@@ -20,6 +20,7 @@ Out: hosting (002) and any budget or portfolio feature.
 2. [Imperative backend](02-imperative-backend.md)
 3. [Sign-in on the backend](03-backend-auth.md)
 4. [Frontend shell](04-frontend-shell.md)
+5. [Repo safeguards](05-repo-safeguards.md)
 
 ## Done when
 

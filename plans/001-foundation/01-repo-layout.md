@@ -28,6 +28,6 @@ The Maven project lives in `backend/`, the scaffold leftovers are gone, and CI r
 - `mvnw` has no executable bit when committed from Windows; CI must call it through `sh`.
 - The compose file sets `name: money-tracker-dev`. The default is the folder name, `infra`, which qvak's
   compose file already uses with the same service name `db`; the two would replace each other's container.
-- The workflow also runs when it changes itself. Otherwise Dependabot's pull requests for the actions
-  would run no check.
+- The path filter from step 4 now applies only to pushes to `main`, where it also covers the workflow file.
+  Pull requests always run the tests since [001-05](05-repo-safeguards.md).
 - No tests are left until 001-02 adds the first one, so CI only proves that the backend compiles.

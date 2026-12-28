@@ -24,10 +24,16 @@ A React app in Czech with sign-in, navigation between three empty screens, and t
    Vývoj (`/vyvoj`); a bottom bar on phones. Signed-out visitors see sign-in and the waitlist form
    → verify: signed in, the page shows the id from `/api/me`; checked at 375 px width
 5. [ ] Add `.github/workflows/frontend-ci.yml`: build the backend's OpenAPI file, run `generate-api`,
-   fail on `git diff --exit-code`, then `npm run build` and `npm test`. Trigger on `frontend/**` and `backend/**`
+   fail on `git diff --exit-code`, then run the linter from the Vite template, `npm run build` and `npm test`.
+   Name the job "Frontend checks" and run it on every pull request, without a path filter
+   ([001-05](05-repo-safeguards.md) explains why)
    → verify: an API change without regenerated types turns CI red
-6. [ ] Add `npm` for `/frontend` to Dependabot, ignoring major versions of TypeScript
-7. [ ] Remove "Current state" from `CLAUDE.md` and check that its commands are right
+6. [ ] Manual, after the merge: add "Frontend checks" to the required checks in the `main` ruleset, and
+   JavaScript/TypeScript to CodeQL → verify: the check shows as required and the first scan finishes
+7. [ ] Add `npm` for `/frontend` to Dependabot, ignoring major versions of TypeScript, with three groups:
+   `react` (`react`, `react-dom`, `@types/react*`), `tailwind` (`tailwindcss`, `@tailwindcss/*`) and
+   `frontend` (everything else, minor and patch only)
+8. [ ] Remove "Current state" from `CLAUDE.md` and check that its commands are right
 
 ## Notes
 
