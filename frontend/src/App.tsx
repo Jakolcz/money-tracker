@@ -1,6 +1,6 @@
 import { ClerkFailed, ClerkLoading, Show, SignIn, Waitlist } from '@clerk/react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
-import { CurrentUser } from './CurrentUser.tsx'
+import { MonthPage, TemplatePage } from './budget/BudgetPages.tsx'
 import { Layout } from './Layout.tsx'
 import { Message } from './Message.tsx'
 import { Screen } from './Screen.tsx'
@@ -30,14 +30,9 @@ export function App() {
       <Show when="signed-in">
         <Routes>
           <Route element={<Layout />}>
-            <Route
-              index
-              element={
-                <Screen title="Rozpočet">
-                  <CurrentUser />
-                </Screen>
-              }
-            />
+            <Route index element={<MonthPage />} />
+            <Route path="/rozpocet/sablona" element={<TemplatePage />} />
+            <Route path="/rozpocet/:month" element={<MonthPage />} />
             <Route path="/portfolio" element={<Screen title="Portfolio" />} />
             <Route path="/vyvoj" element={<Screen title="Vývoj" />} />
             <Route path="*" element={<Navigate to="/" replace />} />

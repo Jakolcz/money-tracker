@@ -15,7 +15,7 @@ Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in syn
 | [001-05 Repo safeguards](001-foundation/05-repo-safeguards.md) | Done | 001-01 | 2026-12-28 |
 | **[003 Budget](003-budget/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
 | [003-01 Budget API](003-budget/01-budget-api.md) | Done | 001-03 | 2026-12-28 |
-| [003-02 Budget screen](003-budget/02-budget-screen.md) | Planned | 001-04, 003-01 | 2026-12-28 |
+| [003-02 Budget screen](003-budget/02-budget-screen.md) | In Progress | 001-04, 003-01 | 2026-12-28 |
 | **[004 Portfolio](004-portfolio/MASTER-PLAN.md)** | Planned | 001 | 2026-12-28 |
 | [004-01 Exchange rates](004-portfolio/01-rates.md) | Planned | 001-02 | 2026-12-28 |
 | [004-02 Portfolio API](004-portfolio/02-portfolio-api.md) | Planned | 001-03, 004-01 | 2026-12-28 |

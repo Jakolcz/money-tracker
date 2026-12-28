@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App.tsx'
+import { currentMonth, monthName } from './budget/month.ts'
 
 const clerk = vi.hoisted(() => ({ state: 'signed-in' }))
 
@@ -26,15 +27,17 @@ beforeEach(() => {
 })
 
 test.each([
-  ['/', 'Rozpočet'],
-  ['/portfolio', 'Portfolio'],
-  ['/vyvoj', 'Vývoj'],
-])('%s shows its screen and marks only its link as current', (path, title) => {
+  ['/', 'Rozpočet', monthName(currentMonth())],
+  ['/rozpocet/2027-01', 'Rozpočet', 'leden 2027'],
+  ['/rozpocet/sablona', 'Rozpočet', 'Šablona měsíce'],
+  ['/portfolio', 'Portfolio', 'Portfolio'],
+  ['/vyvoj', 'Vývoj', 'Vývoj'],
+])('%s shows its screen and marks only its link as current', (path, link, title) => {
   const html = render(path)
 
   expect(html).toContain(`>${title}</h1>`)
   expect(html).toContain('[account]')
-  expect(html.match(/<a [^>]*aria-current="page"[^>]*>([^<]*)/g)?.map((a) => a.replace(/.*>/, ''))).toEqual([title])
+  expect(html.match(/<a [^>]*aria-current="page"[^>]*>([^<]*)/g)?.map((a) => a.replace(/.*>/, ''))).toEqual([link])
 })
 
 test('signed out, every address shows only sign-in that leads back to it, except the waitlist', () => {

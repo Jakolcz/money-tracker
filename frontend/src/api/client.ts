@@ -1,5 +1,4 @@
 import { getToken } from '@clerk/react'
-import type { components } from './schema.d.ts'
 
 /** A failed API call. `status` is undefined when no response arrived at all. */
 export class ApiError extends Error {
@@ -36,6 +35,3 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     throw new ApiError(`${path}: unreadable response`, response.status, cause)
   }
 }
-
-export const getMe = (signal?: AbortSignal) =>
-  apiFetch<components['schemas']['MeResponse']>('/api/me', { signal })
