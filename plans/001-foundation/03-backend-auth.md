@@ -1,6 +1,6 @@
 # 001-03 Sign-in on the backend
 
-- **Status:** Planned
+- **Status:** In Progress
 - **Created:** 2026-12-28
 - **Updated:** 2026-12-28
 
@@ -13,19 +13,31 @@
 1. [ ] **Manual:** create a new Clerk application "money-tracker", separate from any other. Enable Google
    and e-mail code, disable passwords, switch sign-up to waitlist mode
    → verify: a new address can only join the waitlist
-2. [ ] Add `quarkus-smallrye-jwt` and the test dependencies `quarkus-test-security` and
+2. [x] Add `quarkus-smallrye-jwt` and the test dependencies `quarkus-test-security` and
    `quarkus-test-security-jwt`. Configure `mp.jwt.verify.issuer` and `mp.jwt.verify.publickey.location`
    from `CLERK_ISSUER` and `CLERK_JWKS_URL`, with the development instance as the default for `%dev` and
    `%test` and no default for `%prod` → verify: production refuses to start without them
-3. [ ] Add `MeResource` (`@Authenticated`, `@RunOnVirtualThread`) returning `jwt.getSubject()`
+3. [x] Add `MeResource` (`@Authenticated`, `@RunOnVirtualThread`) returning `jwt.getSubject()`
    → verify: tests for 401, and for 200 with `@TestSecurity` + `@JwtSecurity(claims = @Claim(key = "sub", …))`
-4. [ ] Enable CORS: `quarkus.http.cors.enabled=true`, origins from `CORS_ORIGINS` (default
+4. [x] Enable CORS: `quarkus.http.cors.enabled=true`, origins from `CORS_ORIGINS` (default
    `http://localhost:5173`), headers `authorization,content-type`, credentials off
    → verify: a preflight from another origin is refused
-5. [ ] Send `Cache-Control: no-store` on everything under `/api`
+5. [x] Send `Cache-Control: no-store` on everything under `/api`
    → verify: the header is present in the test from step 3
+6. [ ] After step 1, replace the placeholder `replace-me.clerk.invalid` in `application.yaml` with the
+   development instance → verify: a real token from it gets 200 from `/api/me`
 
 ## Notes
 
 - No roles and no user table. A valid token from this Clerk instance is the permission.
 - Tests set `sub` explicitly, otherwise `getSubject()` returns null.
+- Step 1 is still open, so the default issuer is a placeholder that no real token passes. Until step 6, set
+  `CLERK_ISSUER` and `CLERK_JWKS_URL` to try a real instance.
+- The placeholder is the default for every profile and `%prod` overrides it without a default. The YAML
+  config does not understand a combined `%{dev,test}` key.
+- `@TestSecurity` skips the real token check. It was tried by hand on 2026-12-28 with the packaged app and
+  self-signed keys: a valid token gets 200; a wrong issuer, a foreign key, an expired and an unsigned token get 401.
+  Production also refuses to start when either variable is set but blank.
+- The class and the DTO can be package-private, but **endpoint methods must be `public`**. Quarkus only logs a
+  warning during the build and answers 404 otherwise.
+- `Cache-Control` is set by `quarkus.http.filter`, not by a response filter class, so that 401s carry it too.

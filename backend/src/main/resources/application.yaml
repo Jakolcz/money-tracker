@@ -1,4 +1,16 @@
 quarkus:
+  http:
+    cors:
+      enabled: true
+      origins: ${CORS_ORIGINS:http://localhost:5173}
+      headers: authorization,content-type
+      # The token travels in a header, not in a cookie. Quarkus would send true if this were unset.
+      access-control-allow-credentials: false
+    filter:
+      api:
+        matches: /api/.*
+        header:
+          Cache-Control: no-store
   datasource:
     db-kind: postgresql
     db-version: "19"
@@ -12,6 +24,15 @@ quarkus:
     migrate-at-start: true
   smallrye-openapi:
     store-schema-directory: target/openapi
+
+# Only tokens signed by this app's own Clerk instance are accepted. The placeholder lets development and
+# tests start without one; no real token passes. Production has no default, see below.
+mp:
+  jwt:
+    verify:
+      issuer: ${CLERK_ISSUER:https://replace-me.clerk.invalid}
+      publickey:
+        location: ${CLERK_JWKS_URL:https://replace-me.clerk.invalid/.well-known/jwks.json}
 
 # The test datasource stays unset, so that Dev Services start a throwaway database.
 "%dev":
@@ -30,3 +51,9 @@ quarkus:
       jdbc:
         url: ${DB_URL}
         max-size: 5
+  mp:
+    jwt:
+      verify:
+        issuer: ${CLERK_ISSUER}
+        publickey:
+          location: ${CLERK_JWKS_URL}
