@@ -100,7 +100,8 @@ The example assumes that today is 2026-12-28.
   import writes straight into the tables, and a row in the future would stay the latest one and spoil the summary and
   the goal.
 - Every change takes the same lock per owner as a change of the portfolio. Saves of one day therefore wait for each
-  other, and a snapshot also waits for a change of the portfolio that is being saved, and contains it.
+  other, and a snapshot also waits for a change of the portfolio that is being saved, and contains it. The query is only
+  in `PortfolioRepository.lock`; the history reaches it through `PortfolioService.lock`.
 - `PortfolioService.total` returns a `PortfolioTotal`: the total and the totals per type, all from the one answer that the
   screen shows. It is still empty when a rate is missing. For an empty portfolio it has no types, and the 409 comes from
   the history.

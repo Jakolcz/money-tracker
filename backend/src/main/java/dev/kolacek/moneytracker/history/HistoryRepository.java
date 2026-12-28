@@ -10,17 +10,6 @@ import java.util.UUID;
 @ApplicationScoped
 class HistoryRepository implements PanacheRepositoryBase<Snapshot, UUID> {
 
-    /**
-     * Call this first in every change, as in the portfolio. It is the same lock, so a snapshot also waits for a change
-     * of the portfolio that is being saved, and contains it.
-     */
-    void lock(String ownerId) {
-        getEntityManager()
-                .createNativeQuery("select 1 from pg_advisory_xact_lock(hashtextextended(?1, 0))", Integer.class)
-                .setParameter(1, ownerId)
-                .getSingleResult();
-    }
-
     /** Newest first, with their types, in one query, which never mixes the state before and after a change. */
     List<Snapshot> snapshots(String ownerId) {
         return list("from Snapshot s left join fetch s.types where s.ownerId = ?1 order by s.date desc", ownerId);

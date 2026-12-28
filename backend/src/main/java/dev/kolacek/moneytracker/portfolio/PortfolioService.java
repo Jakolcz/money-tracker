@@ -28,6 +28,14 @@ public class PortfolioService {
                                         PortfolioResponse.TypeGroup::type, PortfolioResponse.TypeGroup::total))));
     }
 
+    /**
+     * The lock that every change of the portfolio takes. The history takes it too, so a snapshot waits for a change that
+     * is being saved, and contains it.
+     */
+    public void lock(String ownerId) {
+        items.lock(ownerId);
+    }
+
     PortfolioResponse portfolio(String ownerId) {
         return PortfolioResponse.of(items.items(ownerId), rates.listAll(Sort.by("currency")));
     }
