@@ -30,3 +30,5 @@ pull requests.
 - Major Maven updates outside Quarkus come as separate pull requests, because each needs its own look.
 - Nobody has checked yet whether CodeQL supports Java 25.
 - npm joins Dependabot in [001-04](04-frontend-shell.md). Until `/frontend` exists, it would only report an error.
+- Dependabot accepted the groups, but its first two Maven runs failed: the Maven wrapper had the type `source`,
+  which version 3.4.0 dropped. It is `only-script` now. Tick step 1 once a Maven run passes.
