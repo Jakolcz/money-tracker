@@ -5,6 +5,8 @@ import type { StockRequest } from './api.ts'
 /** What is typed, under the names from the API. */
 export type StockFields = Record<keyof StockRequest, string>
 
+export const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,14}$/
+
 function parsePrice(text: string): ParsedAmount {
   // `parseUnsigned` would leave it out, and the number would be saved in the currency of the stock.
   if (/Kč/i.test(text)) return { error: 'Napište jen číslo, bez měny.' }
@@ -29,7 +31,7 @@ export function checkStock(fields: StockFields) {
   const note = fields.note.trim()
 
   const problems: { [field in keyof StockFields]?: string } = {
-    ticker: /^[A-Z0-9][A-Z0-9.-]{0,14}$/.test(ticker)
+    ticker: TICKER.test(ticker)
       ? undefined
       : 'Napište ticker: nejvýš 15 písmen bez diakritiky, číslic, teček a pomlček, na začátku písmeno nebo číslice.',
     currency: /^[A-Z]{3}$/.test(currency) ? undefined : 'Napište měnu jako tři písmena, například USD.',

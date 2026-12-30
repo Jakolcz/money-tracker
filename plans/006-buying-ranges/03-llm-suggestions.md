@@ -1,6 +1,6 @@
 # 006-03 Suggestions from an LLM
 
-- **Status:** Planned
+- **Status:** In Progress
 - **Created:** 2026-12-30
 - **Updated:** 2026-12-30
 
@@ -40,20 +40,20 @@ Dnes je {datum}. Navrhni cenová pásma pro nákup těchto akcií: {tickery}.
 
 ## Steps
 
-1. [ ] The prompt as a pure function of the date and the tickers → verify: a unit test; it holds tickers only, no amounts,
+1. [x] The prompt as a pure function of the date and the tickers → verify: a unit test; it holds tickers only, no amounts,
    notes or anything from the portfolio
-2. [ ] Copy it with one press → verify: when the browser refuses the clipboard, the prompt appears in a field to copy by
+2. [x] Copy it with one press → verify: when the browser refuses the clipboard, the prompt appears in a field to copy by
    hand
-3. [ ] Read the answer: the first `[` followed by `{`, up to the last `]` with which it is valid JSON
+3. [x] Read the answer: the first `[` followed by `{`, up to the last `]` with which it is valid JSON
    → verify: unit tests for a code block, the bare JSON, text before and after it, a source mark such as `[1]` on both
    sides, an answer that was cut off, and one without data
-4. [ ] Check every stock with the rules of the form from 006-02, and show the problem at that stock. The others can still be
+4. [x] Check every stock with the rules of the form from 006-02, and show the problem at that stock. The others can still be
    saved → verify: limits in the wrong order, a missing field, a number written as text, three decimals, a date in the
    future, the same ticker twice
-5. [ ] Show the result before saving. A stock that is already saved shows its old values, note included, next to the new
+5. [x] Show the result before saving. A stock that is already saved shows its old values, note included, next to the new
    ones. Each stock is saved by a call of its own; a saved one leaves the preview, a failed one stays with its error
    → verify: with the backend stopped in the middle, a second press saves the rest and nothing twice
-6. [ ] Above the preview: "Odhad jazykového modelu, ne investiční doporučení. Ceny si ověřte."
+6. [x] Above the preview: "Odhad jazykového modelu, ne investiční doporučení. Ceny si ověřte."
 7. [ ] **Manual:** the owner tries the prompt with the LLM they use, on a phone and on a computer, with one stock and with
    several → verify: the answer is read without editing it, and the prices match another source
 
@@ -64,3 +64,21 @@ Dnes je {datum}. Navrhni cenová pásma pro nákup těchto akcií: {tickery}.
 - The pasted text counts as unsaved (`data-unsaved`), so coming back to the page does not reload the list under it.
 - The answer is foreign text. It is shown as plain text, and links in a note stay text.
 - A number that does not fit is refused, not rounded: the browser never computes money.
+- The rules are shared by turning the answer into what would be typed: `readAnswer` gives `checkStock` texts, with a comma for the
+  decimal dot. The digits are taken from the JSON as it is written, because as JavaScript numbers `1e3` would become 1000
+  and `170.000000000000001` would become 170. `1e3` and a number in quotes are refused.
+- The form cannot hold a malformed date, the answer can, so `readAnswer` checks that too. A missing field is a problem even
+  where null is allowed, so that a saved price or note does not disappear by omission.
+- Only the first list in the answer is read. When an LLM gives every stock a code block of its own, the rest is not found. The
+  prompt asks for one block.
+- The API has no versions, so the list is loaded right before every save, as in `saveByHand`. A stock that is not what the
+  preview was compared with is not saved; its new values are shown, and the next press saves it. Between that load and the save
+  another device can still get in, the same as on the history screen.
+- A stock that already has all the suggested values is not sent again. That is how a lost answer does not save twice.
+- Added against the plan: "Vynechat" at every stock. Without it, one invented price could be refused only by editing the JSON,
+  or by refusing the whole answer. It also decides which of two suggestions for one ticker is used.
+- When nothing is left in the preview, the field with the answer is emptied. Editing the pasted text shows all its stocks again.
+- Checked with the in-memory stub and a stubbed sign-in at 320, 375 and 1280 px, and at 320 px with the keyboard only: answers in
+  prose with source marks, in a code block and as bare JSON, one without a price, the backend stopped after the first save, and a
+  change from another device. The browser there refused the clipboard, so a successful copy was checked only by a test with a
+  fake clipboard. The real backend, a real phone and a real LLM were not tried.
