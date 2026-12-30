@@ -477,7 +477,7 @@ test('an amount typed before purchases came from another device is not added to 
   addElsewhere('coin')
   await comeBack()
   await submit('Mince, částka')
-  expect(alerts()).toEqual([expect.stringContaining('jinou měnu nebo nové nákupy')])
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu, částku nebo nové nákupy')])
   expect(stored('coin')?.amount).toBe(0.01)
   expect(value('Mince, částka v BTC mimo nákupy')).toBe('0,02')
   expect(text()).toContain('Sem patří jen množství mimo ně')
@@ -655,7 +655,7 @@ test('an amount typed in CZK for a line that got purchases is refused once', asy
   Object.assign(stored('fund')!, { currency: 'EUR', amount: 400 })
   addElsewhere('fund')
   await submit('Fond, částka')
-  expect(alerts()).toEqual([expect.stringContaining('jinou měnu nebo nové nákupy')])
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu, částku nebo nové nákupy')])
   expect(value('Fond, částka v EUR mimo nákupy')).toBe('7000')
   await submit('Fond, částka')
   expect(stored('fund')).toMatchObject({ currency: 'EUR', amount: 7000 })
@@ -677,7 +677,7 @@ test.each([
   await type('Mince, částka', '0,02')
   await submit('Mince, částka')
   await submit('Fond, částka')
-  expect(alerts()).toEqual([expect.stringContaining('jinou měnu nebo nové nákupy')])
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu, částku nebo nové nákupy')])
   expect(stored('fund')?.amount).toBe(10000)
   await submit('Fond, částka')
   expect(stored('fund')?.amount).toBe(7000)
@@ -695,6 +695,48 @@ test('an amount sent before the refusal of the one before it is refused, too', a
   expect(stored('coin')?.amount).toBe(0.01)
   expect(alerts()).toHaveLength(1)
   expect(value('Mince, částka')).toBe('0,03')
+})
+
+test('a currency chosen for the amount on the screen is not saved with another amount', async () => {
+  await open('/portfolio')
+  await click('Upravit řádek Fond')
+  await click('EUR')
+  stored('fund')!.amount = 50000
+  await submit('Název')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu, částku nebo nové nákupy')])
+  expect(stored('fund')).toMatchObject({ currency: 'CZK', amount: 50000 })
+  expect([control('EUR').checked, value('Částka (EUR)')]).toEqual([true, '50 000,00'])
+
+  await submit('Název')
+  expect(stored('fund')).toMatchObject({ currency: 'EUR', amount: 50000 })
+  expect(alerts()).toEqual([])
+})
+
+test.each([
+  ['Název', { name: 'Jiný', amount: 50000 }],
+  ['Poznámka', { note: 'Jiný', amount: 50000 }],
+])('%s alone is saved next to another amount', async (field, saved) => {
+  await open('/portfolio')
+  await click('Upravit řádek Fond')
+  await type(field, 'Jiný')
+  stored('fund')!.amount = 50000
+  await comeBack()
+  await submit('Název')
+  expect(alerts()).toEqual([])
+  expect(stored('fund')).toMatchObject(saved)
+})
+
+test.each([
+  ['the amount of a line with purchases', 'Eura', 'Množství mimo nákupy', '150'],
+  ['a note', 'Mince', 'Poznámka', 'peněženka'],
+])('%s is saved with a single call', async (_, name, field, typed) => {
+  await open('/portfolio')
+  await click(`Upravit řádek ${name}`)
+  fetchMock.mockClear()
+  await type(field, typed)
+  await submit('Název')
+  expect(writes()).toHaveLength(1)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
 })
 
 test('an amount typed in the list after the currency has changed is saved at the first press', async () => {
@@ -1065,9 +1107,10 @@ test('a purchase is not stuck when the currency goes to CZK and back', async () 
 })
 
 test.each([
-  ['before the change is refused, even when the price is typed after it', ['Množství', 'Zaplaceno'], 1],
-  ['after the change is saved, even when the price was typed before it', ['Zaplaceno', 'Množství'], 0],
-])('a quantity typed %s', async (_, [first, second], refusals) => {
+  ['typed before the change is refused, even when the price is typed after it', ['Množství', 'Zaplaceno'], 1],
+  ['typed after the change is saved, even when the price was typed before it', ['Zaplaceno', 'Množství'], 0],
+  ['suggested from a rate typed before the change is refused', ['Kurz', 'Zaplaceno'], 1],
+])('a quantity %s', async (_, [first, second], refusals) => {
   api.store.lines.push(structuredClone(plainEuro))
   await open('/portfolio')
   await click('Nákupy řádku Hotovost')

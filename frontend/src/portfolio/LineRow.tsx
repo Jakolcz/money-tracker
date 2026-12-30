@@ -39,16 +39,19 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
         // The server refuses only another currency next to purchases. An amount in CZK is sent with its currency and
         // cannot be next to purchases, so a line in CZK needs no other call.
         load: typed && line.purchases.length === 0 && ('currency' in change || line.currency !== 'CZK'),
-        // In another currency, or next to purchases that were not there, the amount would mean something else.
+        // In another currency, or next to purchases that were not there, the amount would mean something else. And a
+        // currency chosen alone is meant for the amount that was on the screen.
         refuse: (latest, asked) =>
           typed &&
-          (latest.currency !== asked.currency || (latest.purchases.length > 0 && asked.purchases.length === 0)),
+          (latest.currency !== asked.currency ||
+            (latest.purchases.length > 0 && asked.purchases.length === 0) ||
+            (!('amount' in change) && latest.amount !== asked.amount)),
         request: (latest) => updateLine(latest, change),
       })
     } catch (error) {
       if (!isConflict(error)) throw error
       throw new MessageError(
-        'Neuloženo. Řádek má mezitím jinou měnu nebo nové nákupy. Zkontrolujte částku a uložte ji znovu.',
+        'Neuloženo. Řádek má mezitím jinou měnu, částku nebo nové nákupy. Zkontrolujte částku a uložte ji znovu.',
       )
     }
     if (change.currency === 'CZK') setShowPurchases(false)
