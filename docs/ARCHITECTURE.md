@@ -48,6 +48,7 @@ Nothing on top of the Hetzner box that already runs. Free-tier limits checked 20
 | **Flyway** with SQL migrations | Same as qvak; plain SQL is easy to review | Liquibase XML (the prototype); nothing is deployed, so nothing to migrate |
 | Data keyed by the **Clerk user id** (`owner_id text`) | No user table, no sync, no extra query | Local `users` table: nothing to store in it |
 | **Flat feature packages** | About 15 endpoints. Interfaces with one implementation would be most of the code | qvak's `ui`/`domain`/`infrastructure` split with ArchUnit |
+| An LLM suggests buying ranges **by copy and paste** | Free, no key on the server, works with any LLM, and the owner sees every number before it is saved | Calling an LLM from the backend: paid per use, and slower than the frontend waits |
 | Deploy with **`docker compose`** and an `.env` on the box | Three containers, one box, already provisioned | A second Ansible project |
 
 ## Data model
@@ -64,6 +65,7 @@ Money is `numeric`, never floating point. Ids are UUIDv7. All rows except `rate`
 | `snapshot` | `owner_id`, `date`, `total_czk` | One per day at most |
 | `snapshot_type` | `snapshot_id`, `type`, `total_czk` | Total per portfolio type; none for imported and corrected snapshots |
 | `goal` | `owner_id`, `amount`, `target_date` | One per user |
+| `stock_range` | `owner_id`, `ticker`, `currency`, `expensive_above`, `reasonable_from`, `attractive_from`, `very_attractive_from`, `price`, `date`, `note` | One per ticker. Any currency, nothing is converted. No link to `portfolio_item` |
 
 The SQL is in the sub-plan that introduces each table. Once a migration is merged, the migration is
 the truth, not the plan.
@@ -97,6 +99,13 @@ the balance and as remaining.
 - total growth, total gain and days since the first snapshot
 - goal: progress, amount missing against the latest snapshot, days left
 
+**Buying ranges**
+
+- Four limits, each lower than the one before, make five ranges without a gap or an overlap
+- assessment = the range of the last known price: expensive above `expensive_above`, reasonable from `reasonable_from`,
+  attractive from `attractive_from`, very attractive from `very_attractive_from`, and below that worth investigating a
+  larger purchase. A price equal to `expensive_above` is still reasonable. Without a price there is no assessment
+
 "Today" is always `Europe/Prague`; the containers run in UTC.
 
 ## From the spreadsheet
@@ -129,6 +138,7 @@ JSON under `/api`, every endpoint needs a valid token. `{key}` is `template` or 
 | `PUT /snapshots/today` | Save today's portfolio total (repeating it overwrites) |
 | `PUT` / `DELETE /snapshots/{date}` | Add, correct or remove a row by hand |
 | `PUT` / `DELETE /goal` | Set or clear the goal |
+| `GET` / `POST /stock-ranges`, `PUT` / `DELETE /stock-ranges/{id}` | Buying ranges of the followed stocks, with the range of the last known price |
 
 ## Security
 

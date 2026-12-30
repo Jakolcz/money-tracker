@@ -51,7 +51,7 @@ Dev database: `docker compose -f infra/compose.dev.yml up -d` (port 5433; qvak u
   class. No `Uni`, `Multi` or reactive extensions, except to limit the time of a whole call to another service, as
   in `RateRefresh`; a read timeout ends with the first byte. `application.yaml` also requires a token for all of
   `/api/*`, as a safety net for a forgotten annotation.
-- **Packages by feature**: `budget`, `portfolio`, `rate`, `history` under `dev.kolacek.moneytracker`.
+- **Packages by feature**: `budget`, `portfolio`, `rate`, `history`, `stock` under `dev.kolacek.moneytracker`.
   Everything is package-private unless another feature needs it. The exception is **endpoint methods, which
   must be `public`**: Quarkus skips others with only a build warning, and they answer 404.
 - **Few layers**: resource → repository. Add a service class only when there is logic to hold. No
