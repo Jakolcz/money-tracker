@@ -81,8 +81,8 @@ Dev database: `docker compose -f infra/compose.dev.yml up -d` (port 5433; qvak u
   `@Id @UuidGenerator(style = UuidGenerator.Style.VERSION_7) UUID id`.
   A `smallint` column needs `short`.
 - **Date columns** need `@JdbcTypeCode(SqlTypes.LOCAL_DATE)`. By default Hibernate uses `java.sql.Date` and its old
-  calendar: some days before 15 October 1582 are stored 10 days later, others turn every read into a 500. Only
-  `Budget.month` and `Goal.targetDate` do without it, because they never hold such a day.
+  calendar: some days before 15 October 1582 come back as another day or as a 500, many of them only after several
+  reads on one connection. Only `Budget.month` and `Goal.targetDate` do without it, because they never hold such a day.
 - **Flyway owns the schema** (`db/migration/VN__name.sql`); Hibernate only validates. Never edit a
   merged migration.
 - **Postgres 19** in development, tests and production (qvak is on 18). Flyway's warning that 19 is newer
