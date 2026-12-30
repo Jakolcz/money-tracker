@@ -157,6 +157,9 @@ test.each([
   ['Drahá nad', '1000000000000', 'příliš velká'],
   ['Poslední známá cena', '0', 'větší než 0'],
   ['Poslední známá cena', '70 USD', 'jako číslo'],
+  ['Poslední známá cena', '3 500 Kč', 'bez měny'],
+  ['Drahá nad', '3 500 kč', 'bez měny'],
+  ['Velmi atraktivní od', '40Kč', 'bez měny'],
   ['Datum', '2027-01-16', 'budoucnosti'],
   ['Datum', '', 'Vyplňte datum'],
   ['Datum', '0202-01-15', 'Zkontrolujte rok'],
@@ -244,6 +247,37 @@ test('numbers typed in one currency are not saved in another', async () => {
   expect(stored('a')).toMatchObject({ currency: 'CZK', price: 150 })
 })
 
+test('numbers are not saved in another currency even when another save has already shown it', async () => {
+  await open('/pasma')
+  await click('Upravit titul AAA')
+  await type('Poslední známá cena', '150')
+  const { form } = control('Ticker')
+  await click('Upravit titul BBB')
+  stored('a')!.currency = 'CZK'
+  await comeBack()
+  await act(async () => Array.from(document.querySelectorAll('form')).find((other) => other !== form)!.requestSubmit())
+  await settle()
+  expect(value('Měna')).toBe('CZK')
+
+  await submit('Ticker')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu')])
+  expect(stored('a')?.price).toBe(170)
+  // Explained once is enough.
+  await submit('Ticker')
+  expect(stored('a')).toMatchObject({ currency: 'CZK', price: 150 })
+})
+
+test('a form opened after the currency has changed is saved at the first press', async () => {
+  await open('/pasma')
+  stored('a')!.currency = 'CZK'
+  await comeBack()
+  await click('Upravit titul AAA')
+  await type('Poslední známá cena', '150')
+  await submit('Ticker')
+  expect(alerts()).toEqual([])
+  expect(stored('a')).toMatchObject({ currency: 'CZK', price: 150 })
+})
+
 test('a limit that no longer fits those from another device is explained after the first refusal', async () => {
   await open('/pasma')
   await click('Upravit titul AAA')
@@ -272,6 +306,24 @@ test('a failed save keeps everything that was typed', async () => {
   await submit('Ticker')
   expect(stored('a')).toEqual({ ...aaa, price: 150, note: 'po výsledcích' })
   expect(hasUnsaved()).toBe(false)
+})
+
+test('a failed save is scrolled into view every time, and the focus stays', async () => {
+  const seen = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+  await open('/pasma')
+  await click('Upravit titul AAA')
+  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+  for (const times of [1, 2]) {
+    control('Drahá nad').focus()
+    await submit('Drahá nad')
+    expect(seen).toHaveBeenCalledTimes(times)
+    expect((seen.mock.contexts.at(-1) as HTMLElement).textContent).toBe(alerts()[0])
+    expect(document.activeElement).toBe(control('Drahá nad'))
+  }
+  // Typing under the message must not scroll back to it.
+  await type('Poznámka', 'nová')
+  expect(seen).toHaveBeenCalledTimes(2)
+  seen.mockRestore()
 })
 
 test('a new stock whose answer got lost is not added twice', async () => {
@@ -321,8 +373,25 @@ test('a stock deleted elsewhere keeps its form until it is closed, and is then n
   expect(rows()).toHaveLength(1)
   expect(document.activeElement).toBe(title())
 
+  control('Skrýt zprávu').focus()
   await click('Skrýt zprávu')
   expect(alerts()).toEqual([])
+  expect(document.activeElement).toBe(title())
+})
+
+test('deleting a stock that was deleted elsewhere moves the focus to the title before the list is loaded again', async () => {
+  await open('/pasma')
+  await click('Upravit titul AAA')
+  api.store.stocks.pop()
+  const letGo = holdAnswers()
+  await click('Smazat')
+  await letGo()
+  expect(rows()).toHaveLength(2)
+  expect(document.activeElement).toBe(title())
+  expect(alerts()).toEqual(['⚠ Na serveru už chybí AAA.'])
+
+  await letGo()
+  expect(rows()).toHaveLength(1)
   expect(document.activeElement).toBe(title())
 })
 

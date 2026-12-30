@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { formatAmount } from '../amount.ts'
 import { Button } from '../Button.tsx'
 import { formatDay } from '../day.ts'
@@ -31,6 +31,8 @@ type Props = {
 export function StockRow({ stock, taken, save, onDeleted, onGone }: Props) {
   const { id, ticker, currency, price, assessment, date, note } = stock
   const [open, setOpen] = useState(false)
+  /** The currency that the numbers in the form are typed in. */
+  const typedIn = useRef(currency)
   const { editing, refocus, edit, form } = useLineEditor<Stock, StockRequest>({
     line: stock,
     update: (change) =>
@@ -38,7 +40,8 @@ export function StockRow({ stock, taken, save, onDeleted, onGone }: Props) {
         const latest = stocks.find((other) => other.id === id) ?? stock
         const priced = 'currency' in change || Object.values(change).some((value) => typeof value === 'number')
         // In another currency the numbers would mean something else.
-        if (priced && latest.currency !== currency) {
+        if (priced && latest.currency !== typedIn.current) {
+          typedIn.current = latest.currency
           throw new MessageError('Neuloženo. Titul má mezitím jinou měnu. Zkontrolujte čísla a uložte ho znovu.')
         }
         return updateStock(latest, change)
@@ -79,7 +82,14 @@ export function StockRow({ stock, taken, save, onDeleted, onGone }: Props) {
             </button>
           </div>
         </div>
-        <Button aria-label={`Upravit titul ${ticker}`} autoFocus={refocus} onClick={edit}>
+        <Button
+          aria-label={`Upravit titul ${ticker}`}
+          autoFocus={refocus}
+          onClick={() => {
+            typedIn.current = currency
+            edit()
+          }}
+        >
           <span aria-hidden="true">✎</span>
         </Button>
       </div>

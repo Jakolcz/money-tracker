@@ -6,6 +6,8 @@ import type { StockRequest } from './api.ts'
 export type StockFields = Record<keyof StockRequest, string>
 
 function parsePrice(text: string): ParsedAmount {
+  // `parseUnsigned` would leave it out, and the number would be saved in the currency of the stock.
+  if (/Kč/i.test(text)) return { error: 'Napište jen číslo, bez měny.' }
   const parsed = parseUnsigned(text)
   return parsed.amount === 0 ? { error: 'Napište částku větší než 0.' } : parsed
 }

@@ -34,7 +34,8 @@ The screen is called **Pásma** (`/pasma`), not Akcie, because that is already a
 ## Notes
 
 - A row that opens instead of a table with a column per stock: a table does not fit on a phone with more than two stocks.
-- `formatAmount` and `parseUnsigned` from `src/amount.ts` fit as they are; the currency is written behind the number.
+- `formatAmount` from `src/amount.ts` fits as it is; the currency is written behind the number. `parseUnsigned` reads crowns and leaves
+  out a typed `Kč`, so `checkStock` refuses it first. Otherwise 3 500 Kč would be saved as 3 500 USD.
 - Steps 1 to 7 were checked with the in-memory stub, `src/ranges/stubApi.ts`, and a stubbed sign-in, at 320, 375 and 1280 px and
   with the keyboard only. A real phone and a real screen reader were not tried.
 - The types are written by hand in `src/ranges/api.ts` until 006-01 is merged. Step 8 replaces them with the generated ones.
@@ -44,8 +45,10 @@ The screen is called **Pásma** (`/pasma`), not Akcie, because that is already a
 - A note over 500 characters is refused with its length. A limit on the field would cut a pasted text without a word.
 - A ticker that another device has just added is refused by the server. The list is then loaded, and the next press explains it at
   the field.
-- Numbers typed for a stock that got another currency on another device are not sent, as in the portfolio. The next press
+- Numbers typed for a stock that got another currency on another device since the form was opened are not sent. The next press
   saves them.
+- An error of a failed save is scrolled into view, because this form is higher than a phone. It is done in `EditForm`, so for all
+  forms.
 - There is no total to keep on top, so only the messages stay there: a stock deleted elsewhere, and data that may be old.
 - After closing the form of a line deleted elsewhere, the focus got lost with its button. Fixed in `useLineEditor`, so also for the
   other screens.
