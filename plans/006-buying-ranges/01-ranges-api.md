@@ -94,6 +94,9 @@ The screen (006-02) is built against this, so a change here needs a change there
   `StockRangeRequest`, `StockRangeResponse`, `StockRangesResponse` and `Assessment`.
 - A typed amount comes back from the write as it was typed (`200`) and from the next read with two decimals (`200.00`), as in
   the history. In JSON it is the same number.
+- The date is mapped with `@JdbcTypeCode(SqlTypes.LOCAL_DATE)`. By default Hibernate goes through `java.sql.Date` and its old
+  calendar: `1000-02-28` was saved and then every read of the list was a 500, and the days from 5 to 14 October 1582 were
+  stored 10 days later. Every date column whose value a user types needs this.
 - Broken on purpose, and a test failed for each: the four owner filters, the lock in each of the three writes, Prague time
   (replaced by UTC and by a fixed offset), each border of the ranges, limits that are equal, both 409 rules, the first year,
   decimals, amounts of 0 and too large ones, the length and the characters of the texts, a date with a time, and the order.

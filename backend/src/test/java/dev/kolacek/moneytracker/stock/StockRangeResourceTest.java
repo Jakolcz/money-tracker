@@ -230,6 +230,12 @@ class StockRangeResourceTest {
                 stocks.contains("\"expensiveAbove\":999999999999.99,\"reasonableFrom\":999999999999.98,"
                         + "\"attractiveFrom\":0.02,\"veryAttractiveFrom\":0.01,\"price\":999999999999.99,"),
                 stocks);
+
+        // Days that the old calendar in java.sql.Date does not have, or has elsewhere.
+        for (String date : List.of("1000-02-28", "1582-10-10")) {
+            update(owner, id(owner, "0"), stock("ticker", "\"0\"", "date", quoted(date))).statusCode(200);
+            get(owner).statusCode(200).body("stocks.date", contains(date, TODAY));
+        }
     }
 
     @ParameterizedTest

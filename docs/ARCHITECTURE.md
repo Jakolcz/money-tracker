@@ -48,7 +48,7 @@ Nothing on top of the Hetzner box that already runs. Free-tier limits checked 20
 | **Flyway** with SQL migrations | Same as qvak; plain SQL is easy to review | Liquibase XML (the prototype); nothing is deployed, so nothing to migrate |
 | Data keyed by the **Clerk user id** (`owner_id text`) | No user table, no sync, no extra query | Local `users` table: nothing to store in it |
 | **Flat feature packages** | About 15 endpoints. Interfaces with one implementation would be most of the code | qvak's `ui`/`domain`/`infrastructure` split with ArchUnit |
-| An LLM suggests buying ranges **by copy and paste** | Free, no key on the server, works with any LLM, and the owner sees every number before it is saved | Calling an LLM from the backend: paid per use, and slower than the frontend waits |
+| An LLM suggests buying ranges **by copy and paste** | Free, no key on the server, works with any LLM, and the owner sees every number before it is saved | Calling an LLM from the backend: paid per use, and a call can take longer than the frontend waits |
 | Deploy with **`docker compose`** and an `.env` on the box | Three containers, one box, already provisioned | A second Ansible project |
 
 ## Data model

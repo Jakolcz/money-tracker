@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.type.SqlTypes;
 
 /** At which prices a stock is worth buying, and its last known price. */
 @Entity
@@ -32,7 +34,8 @@ class StockRange {
     private BigDecimal veryAttractiveFrom;
     private BigDecimal price;
 
-    /** Of the price and the ranges. */
+    /** Of the price and the ranges. Without this type, java.sql.Date breaks some days before 1582-10-15. */
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     private LocalDate date;
 
     private String note;
