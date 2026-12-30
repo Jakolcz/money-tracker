@@ -10,4 +10,5 @@ Ideas that are not planned. When work starts on one, write a plan and remove it 
 - **Data export and account deletion in the app.** Needed before opening sign-up to strangers.
 - **Restricted deploy from GitHub Actions.** Today the backend is deployed by two commands over SSH.
 
-Decided against: stock tax calculation, percentage budget lines, live prices of individual stocks.
+Decided against: stock tax calculation, percentage budget lines, live prices of individual stocks ([plan 007](007-holdings/MASTER-PLAN.md)
+takes the prices from the uploaded file instead).
