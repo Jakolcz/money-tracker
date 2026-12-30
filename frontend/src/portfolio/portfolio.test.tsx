@@ -530,6 +530,68 @@ test('an amount remembers its currency even after a failed save', async () => {
   expect(stored('fund')?.amount).toBe(10000)
 })
 
+test('an amount typed before purchases came is not added to them even when the screen already shows them', async () => {
+  await open('/portfolio')
+  await type('Mince, částka', '0,02')
+  addElsewhere('coin')
+  await type('Fond, částka', '11000')
+  await submit('Fond, částka')
+  await submit('Mince, částka v BTC mimo nákupy')
+  expect(alerts()).toEqual([expect.stringContaining('nové nákupy')])
+  expect(stored('coin')?.amount).toBe(0.01)
+
+  // Explained once is enough.
+  await submit('Mince, částka')
+  expect(stored('coin')?.amount).toBe(0.02)
+  expect(alerts()).toEqual([])
+})
+
+test('an amount in the form is not saved in another currency even when another save has already shown it', async () => {
+  await open('/portfolio')
+  await click('Upravit řádek Fond')
+  await type('Částka (Kč)', '7000')
+  stored('fund')!.currency = 'EUR'
+  await type('Mince, částka', '0,02')
+  await submit('Mince, částka')
+  expect(value('Částka (EUR)')).toBe('7000')
+
+  await submit('Název')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu')])
+  expect(stored('fund')?.amount).toBe(10000)
+  // Explained once is enough.
+  await submit('Název')
+  expect(stored('fund')).toMatchObject({ currency: 'EUR', amount: 7000 })
+  expect(alerts()).toEqual([])
+})
+
+test('an amount in the form is not added to purchases even when another save has already shown them', async () => {
+  await open('/portfolio')
+  await click('Upravit řádek Mince')
+  await type('Částka (BTC)', '0,02')
+  addElsewhere('coin')
+  await type('Fond, částka', '11000')
+  await submit('Fond, částka')
+  expect(value('Množství mimo nákupy (BTC)')).toBe('0,02')
+
+  await submit('Název')
+  expect(alerts()).toEqual([expect.stringContaining('nové nákupy')])
+  expect(stored('coin')?.amount).toBe(0.01)
+  await submit('Název')
+  expect(stored('coin')?.amount).toBe(0.02)
+  expect(alerts()).toEqual([])
+})
+
+test('a form opened after the currency has changed is saved at the first press', async () => {
+  await open('/portfolio')
+  stored('fund')!.currency = 'EUR'
+  await comeBack()
+  await click('Upravit řádek Fond')
+  await type('Částka (EUR)', '7000')
+  await submit('Název')
+  expect(alerts()).toEqual([])
+  expect(stored('fund')?.amount).toBe(7000)
+})
+
 test('while an amount is being saved, the pencil waits, so a failure stays visible', async () => {
   await open('/portfolio')
   let fail!: (error: Error) => void

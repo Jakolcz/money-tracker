@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { type Currency, formatCzk, formatQuantity, unitOf } from '../amount.ts'
+import { formatCzk, formatQuantity, unitOf } from '../amount.ts'
 import { formatDay } from '../day.ts'
 import { ApiError } from '../api/client.ts'
 import { useLineEditor } from '../editing/useLineEditor.ts'
@@ -29,15 +29,19 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
   const purchases = useRef<HTMLDivElement>(null)
   const purchasesButton = useRef<HTMLButtonElement>(null)
 
-  /** `currency` is the one that the amount was typed in. */
-  async function update(change: Partial<LineRequest>, currency: Currency = line.currency) {
+  /** The line that the amount in the form is typed for. */
+  const opened = useRef(line)
+
+  /** `typedFor` is the line as it was when the amount was typed. */
+  async function update(change: Partial<LineRequest>, typedFor: Line) {
     try {
       await save((portfolio) => {
         const latest = linesOf(portfolio).find((other) => other.id === line.id) ?? line
         // In another currency, or next to purchases that were not there, the amount would mean something else.
         const otherMeaning =
-          latest.currency !== currency || (latest.purchases.length > 0 && line.purchases.length === 0)
+          latest.currency !== typedFor.currency || (latest.purchases.length > 0 && typedFor.purchases.length === 0)
         if (otherMeaning && ('amount' in change || 'currency' in change)) {
+          opened.current = latest
           throw new MessageError(
             'Neuloženo. Řádek má mezitím jinou měnu nebo nové nákupy. Zkontrolujte částku a uložte ji znovu.',
           )
@@ -53,7 +57,7 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
   const { editing, refocus, edit, form } = useLineEditor<Line, LineRequest>({
     line,
     typed: draft !== undefined || showPurchases,
-    update,
+    update: (change) => update(change, opened.current),
     remove: () => save(() => deleteLine(line.id)),
     onDeleted,
     onGone,
@@ -76,10 +80,13 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
           line={line}
           draft={draft}
           onDraft={onDraft}
-          onSave={(amount, currency) => update({ amount }, currency)}
+          onSave={(amount, typedFor) => update({ amount }, typedFor)}
           onNext={onNext}
           onGone={onGone}
-          onEdit={edit}
+          onEdit={() => {
+            opened.current = line
+            edit()
+          }}
           refocus={refocus}
         />
       )}
