@@ -93,7 +93,7 @@ function Panel({ stocks, save, onClose }: Props & { onClose: () => void }) {
   // With an error, stocks are missing, so the text stays and says so.
   if (suggestions.length > 0 && left.length === 0 && !error) setAnswer('')
 
-  // The focused button goes away with a stock that is saved or left out, or with the last one that can be saved.
+  // The focused button goes away with the last stock, or with the last one that can be saved.
   useEffect(() => {
     if (done.length > 0 && mayMoveFocus()) title.current?.focus({ preventScroll: true })
   }, [done])

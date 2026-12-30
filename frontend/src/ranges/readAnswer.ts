@@ -66,7 +66,11 @@ function readList(answer: string, start: number) {
     try {
       const items: unknown[] = JSON.parse(json)
       const quoted: unknown[] = JSON.parse(quoteNumbers(json))
-      return { end, stocks: items.map((item, index) => readStock(item, quoted[index])) }
+      return {
+        end,
+        stocks: items.map((item, index) => readStock(item, quoted[index])),
+        tickers: items.filter((item) => (item as Partial<StockRequest> | null)?.ticker !== undefined).length,
+      }
     } catch {
       // Ends with a source mark or with another list, or the data are not whole.
     }
@@ -75,23 +79,27 @@ function readList(answer: string, start: number) {
 
 /** Finds the stocks in the whole answer of an LLM, with all the text around them. With an error, some can be missing. */
 export function readAnswer(answer: string): { suggestions: Suggestion[]; error?: string } {
+  // Some apps copy code with non-breaking spaces, and JSON allows only ordinary ones.
+  const text = answer.replace(/[^\S\n]/g, ' ')
   const suggestions: Suggestion[] = []
+  /** Every `"ticker":` in the text must end up in a stock. */
+  let missing = text.match(/"ticker"\s*:/g)?.length ?? 0
   let broken = false
   let read = 0
   // Not every `[`, because a source mark such as [1] has it too. Every list, because each stock can have its own.
-  for (const { index } of answer.matchAll(/\[\s*\{/g)) {
+  for (const { index } of text.matchAll(/\[\s*\{/g)) {
     if (index < read) continue
-    const list = readList(answer, index)
+    const list = readList(text, index)
     if (list) {
       suggestions.push(...list.stocks)
+      missing -= list.tickers
       read = list.end
     } else broken = true
   }
-  if (broken) {
-    const what = suggestions.length > 0
-      ? 'Část dat v odpovědi není celá nebo má chybu, takže tu některé tituly chybí.'
-      : 'Data v odpovědi nejsou celá nebo mají chybu.'
-    return { suggestions, error: `${what} Zkopírujte celou odpověď, nebo si o data řekněte znovu.` }
+  if (broken || missing > 0) {
+    const reason = 'Data nejsou celá, nebo mají jiný tvar, než jaký chce zadání.'
+    const advice = 'Zkopírujte celou odpověď, nebo si o data řekněte znovu.'
+    return { suggestions, error: `Část odpovědi se nepodařilo přečíst, takže tu některé tituly chybí. ${reason} ${advice}` }
   }
   if (suggestions.length > 0) return { suggestions }
   return { suggestions, error: 'V textu nejsou žádná data o pásmech. Vložte celou odpověď i s blokem kódu na konci.' }

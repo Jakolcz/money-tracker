@@ -65,6 +65,27 @@ test.each([
   expect(readAnswer(answer).error).toContain('některé tituly chybí')
 })
 
+const bare = (stock: object) => `\`\`\`json\n${JSON.stringify(stock, null, 2)}\n\`\`\``
+test.each<[string, string, object[]]>([
+  ['a list and then an object without one', `${block(aaa)}\n${bare(bbb)}`, [aaa]],
+  ['an object before a list', `${bare(bbb)}\n${block(aaa)}`, [aaa]],
+  ['only objects without a list', `${bare(aaa)}\n${bare(bbb)}`, []],
+  ['one ticker over another in the same object', block(aaa).replace('"ticker"', '"ticker": "BBB",\n"ticker"'), [aaa]],
+])('%s: it says that stocks are missing', (_, answer, read) => {
+  expect(stocks(answer)).toEqual(read)
+  expect(readAnswer(answer).error).toContain('některé tituly chybí')
+})
+
+test('a stock that is missing next to one without a ticker is told, too', () => {
+  const { ticker: _, ...nameless } = aaa
+  expect(readAnswer(`${block(nameless)}\n${bare(bbb)}`).error).toContain('některé tituly chybí')
+  expect(readAnswer(block(nameless, { ...aaa, ticker: null })).error).toBeUndefined()
+})
+
+test('a code block copied with non-breaking spaces is read', () => {
+  expect(stocks(block(aaa, bbb).replaceAll('  ', '\u00a0\u00a0').replaceAll(': ', ':\u00a0'))).toEqual([aaa, bbb])
+})
+
 test('brackets, quotes and digits in a note do not matter', () => {
   const note = 'Podle [3] je "levná" [{1e3}] \\ 102.885 ]'
   const answer = `[1] ${JSON.stringify([{ ...aaa, note }])} [2]`
@@ -78,10 +99,10 @@ test.each([
   ['without the last bracket', json.slice(0, -1)],
   ['with typographic quotes', json.replaceAll('"', '“')],
 ])('an answer %s says that the data are not whole', (_, answer) => {
-  expect(readAnswer(answer)).toEqual({ suggestions: [], error: expect.stringContaining('nejsou celá nebo mají chybu') })
+  expect(readAnswer(answer)).toEqual({ suggestions: [], error: expect.stringContaining('některé tituly chybí') })
 })
 
-test.each(['Nevím [1].', 'nic', '[]', JSON.stringify(aaa)])('%j has no data', (answer) => {
+test.each(['Nevím [1].', 'nic', '[]', 'Ticker: AAA'])('%j has no data', (answer) => {
   expect(readAnswer(answer)).toEqual({ suggestions: [], error: expect.stringContaining('nejsou žádná data') })
 })
 
@@ -105,6 +126,8 @@ test.each([
   ['ticker', '7000', 'text v uvozovkách'],
   ['ticker', undefined, 'chybí'],
   ['currency', '"Kč"', 'tři písmena'],
+  ['currency', '"GBp"', 'pence nebo centy'],
+  ['currency', '"ZAc"', 'pence nebo centy'],
   ['date', '"2027-01-16"', 'v budoucnosti'],
   ['date', '"2026-02-30"', 've tvaru 2026-12-30'],
   ['date', '"30. 12. 2026"', 've tvaru 2026-12-30'],
@@ -123,6 +146,11 @@ test.each([['102.88', 102.88], ['102.8', 102.8], ['0.5', 0.5], ['170.0', 170], [
     expect(stocks(written('price', text))[0].price).toBe(price)
   },
 )
+
+test.each(['usd', 'Usd', 'USD'])('the currency %s is USD', (currency) => {
+  expect(problems(written('currency', `"${currency}"`))).toEqual([])
+  expect(stocks(written('currency', `"${currency}"`))[0].currency).toBe('USD')
+})
 
 test('a value that cannot be used is kept as it is written', () => {
   const read = (field: string, value: string) => readAnswer(written(field, value)).suggestions[0].written[field as 'price']

@@ -159,6 +159,8 @@ test.each([
   ['Ticker', 'ABCDEFGHIJKLMNOP', 'nejvýš 15'],
   ['Ticker', 'aaa', 'AAA už v seznamu je'],
   ['Měna', 'Kč', 'tři písmena'],
+  ['Měna', 'GBp', 'pence nebo centy'],
+  ['Měna', 'ZAc ', 'pence nebo centy'],
   ['Drahá nad', '80', undefined],
   ['Rozumná od', '100', 'nižší než hranice nad ní (100,00)'],
   ['Atraktivní od', '80', 'nižší než hranice nad ní (80,00)'],

@@ -25,12 +25,13 @@ A draft, to be tuned in step 7. The fields have the names from the contract, so 
 Dnes je {datum}. Navrhni cenová pásma pro nákup těchto akcií: {tickery}.
 
 1. Pro každou akcii najdi na internetu poslední cenu, výsledky, výhled a obvyklé ocenění.
-   Když cenu nenajdeš, napiš null. Neodhaduj ji.
-2. Urči čtyři hranice v měně, ve které se akcie obchoduje. Každá musí být nižší než předchozí:
+   Když cenu nenajdeš, napiš u price null a do date dnešní datum. Cenu neodhaduj.
+2. Urči čtyři hranice v měně, ve které se akcie obchoduje. Měnu napiš jako třípísmenný kód ISO a všechny ceny
+   v její hlavní jednotce, například v librách (GBP), ne v pencích. Každá hranice musí být nižší než předchozí:
    expensiveAbove: nad ní je akcie drahá
-   reasonableFrom: od ní je cena rozumná
-   attractiveFrom: od ní je cena atraktivní
-   veryAttractiveFrom: od ní je cena velmi atraktivní, pod ní stojí za to prověřit větší nákup
+   reasonableFrom: od ní výš je cena rozumná
+   attractiveFrom: od ní výš je cena atraktivní
+   veryAttractiveFrom: od ní výš je cena velmi atraktivní, pod ní stojí za to prověřit větší nákup
 3. Na konec odpovědi dej jeden blok kódu s JSON přesně v tomto tvaru, jeden objekt pro každou akcii.
    Čísla mají nejvýš dvě desetinná místa, date je den, ze kterého je cena, a note má nejvýš 300 znaků:
 
@@ -45,13 +46,13 @@ Dnes je {datum}. Navrhni cenová pásma pro nákup těchto akcií: {tickery}.
 2. [x] Copy it with one press → verify: when the browser refuses the clipboard, the prompt appears in a field to copy by
    hand
 3. [x] Read the answer: every list in it, each from a `[` followed by `{` up to the last `]` with which it is valid JSON. When a
-   list is cut off or broken, say so; the stocks of the others can still be saved
+   part of the data was not read, say so; the stocks that were read can still be saved
    → verify: unit tests for a code block, the bare JSON, text before and after it, a source mark such as `[1]` on both
-   sides, one block per stock, a source mark between two blocks, a good block followed by a cut-off one, an answer that was
-   cut off, and one without data
+   sides, one block per stock, a source mark between two blocks, a good block followed by a cut-off one, a list
+   followed by an object without one, an answer that was cut off, one with non-breaking spaces, and one without data
 4. [x] Check every stock with the rules of the form from 006-02, and show the problem at that stock. The others can still be
    saved → verify: limits in the wrong order, a missing field, a number written as text, three decimals, a date in the
-   future, the same ticker twice
+   future, a price in pence, the same ticker twice
 5. [x] Show the result before saving. A stock that is already saved shows its old values, note included, next to the new
    ones. Each stock is saved by a call of its own; a saved one leaves the preview, a failed one stays with its error
    → verify: with the backend stopped in the middle, a second press saves the rest and nothing twice
@@ -71,16 +72,23 @@ Dnes je {datum}. Navrhni cenová pásma pro nákup těchto akcií: {tickery}.
   and `170.000000000000001` would become 170. `1e3` and a number in quotes are refused.
 - The form cannot hold a malformed date, the answer can, so `readAnswer` checks that too. A missing field is a problem even
   where null is allowed, so that a saved price or note does not disappear by omission.
-- The prompt asks for one block, but an LLM can give every stock its own, so all lists are read, in their order. When one of them
-  is broken, the pasted text and the message stay even after the good stocks are saved. Stocks written as objects without a list
-  are not read.
+- The prompt asks for one block, but an LLM can give every stock its own, so all lists are read, in their order. A
+  stock written as an object without a list is not read, but it is told: there are more `"ticker":` in the text than stocks that
+  were read. Then, and when a list is broken, the pasted text and the message stay even after the good stocks are saved.
+- London prices are quoted in pence, `GBp`, and Johannesburg ones in cents, `ZAc`. In capitals they would be saved as pounds and
+  rands, a hundred times more. `checkStock` refuses them, so the form does too, and the prompt asks for the main unit.
+- Some apps copy code with non-breaking spaces, which JSON does not allow. They are read as ordinary ones.
+- After "Vynechat", the focus goes to the same button of the nearest stock.
 - The API has no versions, so the list is loaded right before every save, as in `saveByHand`. A stock that is not what the
   preview was compared with is not saved; its new values are shown, and the next press saves it. Between that load and the save
   another device can still get in, the same as on the history screen.
+- When another device adds the ticker between that load and the `POST`, the server refuses it with 409. The first press after that
+  shows what is there now, and only the next one replaces it.
+- A prompt pasted together with the answer offers its example `AAA`, too. It can be left out.
 - A stock that already has all the suggested values is not sent again. That is how a lost answer does not save twice.
 - Added against the plan: "Vynechat" at every stock. Without it, one invented price could be refused only by editing the JSON,
   or by refusing the whole answer. It also decides which of two suggestions for one ticker is used.
-- When nothing is left in the preview and no list was broken, the field with the answer is emptied. Editing the pasted
+- When nothing is left in the preview and everything was read, the field with the answer is emptied. Editing the pasted
   text shows all its stocks again.
 - Checked with the in-memory stub at 320, 375 and 1280 px, and at 320 px with the keyboard only: answers in prose with source
   marks, in a code block and as bare JSON, and one without a price.

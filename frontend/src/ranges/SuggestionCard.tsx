@@ -54,9 +54,21 @@ export function SuggestionCard({ suggestion, saved, failure, scroll, disabled, o
           <span className="font-semibold">{ticker}</span>
           {!saved && ' · nový titul'}
         </h3>
-        <Button disabled={disabled} onClick={onLeaveOut}>
-          Vynechat<span className="sr-only"> titul {ticker}</span>
-        </Button>
+        <div className="shrink-0">
+          <Button
+            disabled={disabled}
+            onClick={({ currentTarget }) => {
+              const card = currentTarget.closest('li')!
+              const next = card.nextElementSibling
+              // The next card moves to the place of this one, so there is nothing to scroll to.
+              const nearest = (next ?? card.previousElementSibling)?.querySelector('button')
+              nearest?.focus({ preventScroll: !!next })
+              onLeaveOut()
+            }}
+          >
+            Vynechat<span className="sr-only"> titul {ticker}</span>
+          </Button>
+        </div>
       </div>
       {(Object.keys(labels) as (keyof StockRequest)[]).map(
         (name) =>

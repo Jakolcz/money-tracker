@@ -209,12 +209,34 @@ test('when one of the lists is cut off, the rest is saved and the message stays 
   expect(document.activeElement).toBe(panel().querySelector('h2'))
 })
 
+test('a list and then a stock without one: the first is saved, and the text stays with the message', async () => {
+  await open('/pasma')
+  await paste(`${JSON.stringify([ccc])}\n${JSON.stringify(newAaa)}`)
+  await save()
+  expect(writes()).toEqual([ccc])
+  expect(alerts()).toEqual([expect.stringContaining('některé tituly chybí')])
+  expect(control(ANSWER).value).toContain('AAA')
+})
+
+test('after a stock is left out, the focus goes to the nearest one, and to the heading after the last one', async () => {
+  await open('/pasma')
+  await paste([newAaa, newBbb, ccc])
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+  for (const [ticker, next] of [['BBB', 'CCC'], ['CCC', 'AAA']]) {
+    control(`Vynechat titul ${ticker}`).focus()
+    await click(`Vynechat titul ${ticker}`)
+    expect(document.activeElement).toBe(control(`Vynechat titul ${next}`))
+  }
+  // The next one takes the place of the one left out, but the one before it can be off the screen.
+  expect(focus.mock.calls.filter(([options]) => options)).toEqual([[{ preventScroll: true }], [{ preventScroll: false }]])
+  await click('Vynechat titul AAA')
+  expect(document.activeElement).toBe(panel().querySelector('h2'))
+})
+
 test('a stock that is left out is not saved', async () => {
   await open('/pasma')
   await paste([newAaa, ccc])
-  control('Vynechat titul AAA').focus()
   await click('Vynechat titul AAA')
-  expect(document.activeElement).toBe(panel().querySelector('h2'))
   await save()
   expect(writes()).toEqual([ccc])
   expect(stored('AAA')).toEqual([aaa])
@@ -300,6 +322,31 @@ test('a change from another device is not overwritten silently even when another
   expect(stored('AAA')[0].note).toBe('Z telefonu')
 })
 
+test('what the list showed when the answer was pasted counts, not what it showed when the panel was opened', async () => {
+  await open('/pasma')
+  await click('Navrhnout pomocí AI')
+  stored('AAA')[0].note = 'Z telefonu'
+  await comeBack()
+  await paste([newAaa])
+  expect(cards()[0]).toContain('Uložená poznámka: Z telefonu')
+  await save()
+  expect(alerts()).toEqual([])
+  expect(stored('AAA')).toEqual([{ ...newAaa, id: 'a' }])
+})
+
+test('an answer that arrives late does not take the focus from another form', async () => {
+  await open('/pasma')
+  await paste([newAaa, { ...ccc, price: 0 }])
+  const letGo = holdAnswers()
+  await click('Uložit')
+  await click('Přidat titul')
+  const field = document.activeElement
+  expect(field?.getAttribute('name')).toBe('ticker')
+  while (waiting.length) await letGo()
+  expect(cards()).toEqual([expect.stringMatching(/^CCC/)])
+  expect(document.activeElement).toBe(field)
+})
+
 test('a refusal of the server stays at its stock', async () => {
   await open('/pasma')
   await paste([newAaa, ccc])
@@ -309,6 +356,10 @@ test('a refusal of the server stays at its stock', async () => {
   await save()
   expect(cards()).toEqual([expect.stringContaining('Neuloženo. Server údaje odmítl')])
   expect(stored('CCC')).toHaveLength(1)
+
+  // It says nothing about a corrected answer.
+  await paste([{ ...newAaa, note: 'Opravená' }])
+  expect(alerts()).toEqual([])
 })
 
 test('a second press while saving does nothing', async () => {
@@ -319,6 +370,7 @@ test('a second press while saving does nothing', async () => {
   await click('Ukládám')
   expect(control<HTMLButtonElement>('Vynechat titul CCC').disabled).toBe(true)
   expect(control<HTMLButtonElement>('Zavřít').disabled).toBe(true)
+  expect(control(ANSWER).readOnly).toBe(true)
   while (waiting.length) await letGo()
   // The list for the screen, the list right before saving, and the save.
   expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual([undefined, undefined, 'POST'])
@@ -330,7 +382,7 @@ test('an answer without whole data says what to do', async () => {
   await paste('Nevím [1].')
   expect(alerts()).toEqual([expect.stringContaining('nejsou žádná data')])
   await paste(JSON.stringify([newAaa]).slice(0, -20))
-  expect(alerts()).toEqual([expect.stringContaining('nejsou celá')])
+  expect(alerts()).toEqual([expect.stringContaining('některé tituly chybí')])
   expect(has('Uložit')).toBe(false)
   await paste(' ')
   expect(alerts()).toEqual([])
