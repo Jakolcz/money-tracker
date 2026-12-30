@@ -18,8 +18,10 @@ import java.util.TreeMap;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.SortNatural;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.type.SqlTypes;
 
 /** The value of the whole portfolio on one day. */
 @Entity
@@ -32,7 +34,11 @@ class Snapshot {
     private UUID id;
 
     private String ownerId;
+
+    /** Without this type, java.sql.Date breaks some days before 1582-10-15. */
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     private LocalDate date;
+
     private BigDecimal totalCzk;
 
     /** In the order of the enum. Empty when the total was typed or imported. */
