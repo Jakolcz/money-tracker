@@ -65,6 +65,18 @@ test.each([
   expect(((await response.json()) as StockRanges).stocks[0].assessment).toBe(assessment)
 })
 
+test('the stub refuses and stores what the contract says', async () => {
+  const send = (method: string, path: string, body: object) =>
+    api.fetch(`https://api.test/api/stock-ranges${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const { id: _id, price: _price, note: _note, ...rest } = aaa
+  expect((await send('PUT', '/unknown', rest)).status).toBe(404)
+  expect((await send('PUT', '/b', rest)).status).toBe(409)
+  expect((await send('PUT', '/a', rest)).status).toBe(200)
+  expect(stored('a')).toEqual({ ...aaa, price: null, note: null })
+  expect((await send('PUT', '/a', { ...rest, note: ' \n' })).status).toBe(200)
+  expect(stored('a')?.note).toBeNull()
+})
+
 test('every stock shows its last price with the date and names its range', async () => {
   await open('/pasma')
   expect(rows()).toEqual([

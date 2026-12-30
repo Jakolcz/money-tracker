@@ -1,25 +1,12 @@
 import { apiWrite } from '../api/client.ts'
+import type { components } from '../api/schema.d.ts'
 
-// shortcut: written by hand from the contract in plan 006-01, replace with the generated types once that API is on `main`
-
+type Schemas = components['schemas']
 /** The range that the price falls into. */
-export type Assessment = 'EXPENSIVE' | 'REASONABLE' | 'ATTRACTIVE' | 'VERY_ATTRACTIVE' | 'INVESTIGATE'
-
-export type StockRequest = {
-  ticker: string
-  currency: string
-  expensiveAbove: number
-  reasonableFrom: number
-  attractiveFrom: number
-  veryAttractiveFrom: number
-  price: number | null
-  date: string
-  note: string | null
-}
-
-export type Stock = StockRequest & { id: string; assessment: Assessment | null }
-
-export type StockRanges = { stocks: Stock[] }
+export type Assessment = Schemas['Assessment']
+export type StockRequest = Schemas['StockRangeRequest']
+export type Stock = Schemas['StockRangeResponse']
+export type StockRanges = Schemas['StockRangesResponse']
 
 export const addStock = (stock: StockRequest) => apiWrite<StockRanges>('POST', '/api/stock-ranges', stock)
 

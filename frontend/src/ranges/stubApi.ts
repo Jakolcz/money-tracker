@@ -33,7 +33,7 @@ export function stubApi(store: { stocks: StoredStock[] }) {
       /^[A-Z0-9][A-Z0-9.-]{0,14}$/.test(ticker) && /^[A-Z]{3}$/.test(currency) &&
       [expensiveAbove, reasonableFrom, attractiveFrom, veryAttractiveFrom].every(isAmount) &&
       expensiveAbove > reasonableFrom && reasonableFrom > attractiveFrom && attractiveFrom > veryAttractiveFrom &&
-      (price === null || isAmount(price)) &&
+      (price == null || isAmount(price)) &&
       /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= '0001-01-01' && date <= today && (note ?? '').length <= 500
     )
   }
@@ -42,18 +42,20 @@ export function stubApi(store: { stocks: StoredStock[] }) {
     const id = /^\/api\/stock-ranges\/([^/]+)$/.exec(path)?.[1]
     if (path === '/api/stock-ranges' && method === 'GET') return [200, answer()]
     const stock = store.stocks.find((candidate) => candidate.id === id)
-    if (id && !stock) return [404]
-    if (stock && method === 'DELETE') {
+    if (method === 'DELETE') {
+      if (!stock) return [404]
       store.stocks.splice(store.stocks.indexOf(stock), 1)
       return [200, answer()]
     }
-    if (method !== (stock ? 'PUT' : 'POST')) return [405]
+    if (method !== (id ? 'PUT' : 'POST')) return [405]
 
     const request = body as StockRequest
     if (!valid(request)) return [400]
+    if (id && !stock) return [404]
     if (store.stocks.some((other) => other !== stock && other.ticker === request.ticker)) return [409]
-    if (stock) Object.assign(stock, request)
-    else store.stocks.push({ ...request, id: `new-${++lastId}` })
+    const saved = { ...request, price: request.price ?? null, note: request.note?.trim() ? request.note : null }
+    if (stock) Object.assign(stock, saved)
+    else store.stocks.push({ ...saved, id: `new-${++lastId}` })
     return [stock ? 200 : 201, answer()]
   }
 

@@ -1,6 +1,6 @@
 # 006-02 Buying ranges screen
 
-- **Status:** In Progress
+- **Status:** Done
 - **Created:** 2026-12-30
 - **Updated:** 2026-12-30
 
@@ -29,16 +29,19 @@ The screen is called **Pásma** (`/pasma`), not Akcie, because that is already a
 6. [x] A changed or deleted stock on another device, and a failed save → verify: the same behaviour as in the portfolio,
    nothing typed is lost
 7. [x] Tests with an in-memory stub of the contract, `src/ranges/stubApi.ts`
-8. [ ] Go through steps 1 to 6 with the real backend
+8. [x] Go through steps 1 to 6 with the real backend
 
 ## Notes
 
 - A row that opens instead of a table with a column per stock: a table does not fit on a phone with more than two stocks.
 - `formatAmount` from `src/amount.ts` fits as it is; the currency is written behind the number. `parseUnsigned` reads crowns and leaves
   out a typed `Kč`, so `checkStock` refuses it first. Otherwise 3 500 Kč would be saved as 3 500 USD.
-- Steps 1 to 7 were checked with the in-memory stub, `src/ranges/stubApi.ts`, and a stubbed sign-in, at 320, 375 and 1280 px and
-  with the keyboard only. A real phone and a real screen reader were not tried.
-- The types are written by hand in `src/ranges/api.ts` until 006-01 is merged. Step 8 replaces them with the generated ones.
+- Everything was checked against the real backend with locally signed tokens, on a throwaway database, at 320, 375 and 1280 px:
+  a new user's first stocks, prices at the borders of the ranges and none, the messages from step 4, changes, a new currency, a
+  new ticker and deletions from a second device, the backend stopped in the middle of an edit and of an addition, and a second
+  user with the same ticker. The rows in the database matched the screen. The sign-in was stubbed. A real phone and a real
+  screen reader were not tried.
+- Tests use an in-memory stub of the contract, `src/ranges/stubApi.ts`.
 - The rules of the form are in `checkStock`, which reads the typed texts and gives back a problem per field. Whether a ticker is
   already in the list is checked by the form, because only there it is a mistake.
 - A ticker is typed in any case and saved in capitals. The field asks phones for capitals and does not rewrite what is typed.
