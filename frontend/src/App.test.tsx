@@ -32,6 +32,7 @@ test.each([
   ['/rozpocet/sablona', 'Rozpočet', 'Šablona měsíce'],
   ['/portfolio', 'Portfolio', 'Portfolio'],
   ['/vyvoj', 'Vývoj', 'Vývoj'],
+  ['/pasma', 'Pásma', 'Pásma'],
 ])('%s shows its screen and marks only its link as current', (path, link, title) => {
   const html = render(path)
 

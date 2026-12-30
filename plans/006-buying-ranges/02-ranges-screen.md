@@ -1,6 +1,6 @@
 # 006-02 Buying ranges screen
 
-- **Status:** Planned
+- **Status:** In Progress
 - **Created:** 2026-12-30
 - **Updated:** 2026-12-30
 
@@ -17,21 +17,35 @@ The screen is called **Pásma** (`/pasma`), not Akcie, because that is already a
 
 ## Steps
 
-1. [ ] Route `/pasma` and a fourth link in the navigation → verify: the four links fit at 320 px
-2. [ ] List of stocks by ticker: ticker, price with currency and date, and the name of its range. Without a price it says
+1. [x] Route `/pasma` and a fourth link in the navigation → verify: the four links fit at 320 px
+2. [x] List of stocks by ticker: ticker, price with currency and date, and the name of its range. Without a price it says
    "bez ceny" → verify: the range comes from the API and is told by words, not only by colour
-3. [ ] A row opens to its five ranges ("nad 200,00", "180,00–200,00", …, "pod 140,00") with the current one marked, and
+3. [x] A row opens to its five ranges ("nad 200,00", "180,00–200,00", …, "pod 140,00") with the current one marked, and
    the note → verify: readable at 375 px; the mark is there for a screen reader too
-4. [ ] Form to add and edit: ticker (turned into capitals), currency, four limits from the highest, price, date, note. Delete
+4. [x] Form to add and edit: ticker (turned into capitals), currency, four limits from the highest, price, date, note. Delete
    with a confirmation → verify: limits that do not go down, a ticker that is already there and a date in the future each
    get their own Czech message at the field
-5. [ ] Empty state that says what the screen is for
-6. [ ] A changed or deleted stock on another device, and a failed save → verify: the same behaviour as in the portfolio,
+5. [x] Empty state that says what the screen is for
+6. [x] A changed or deleted stock on another device, and a failed save → verify: the same behaviour as in the portfolio,
    nothing typed is lost
-7. [ ] Tests with an in-memory stub of the contract, `src/ranges/stubApi.ts`
+7. [x] Tests with an in-memory stub of the contract, `src/ranges/stubApi.ts`
 8. [ ] Go through steps 1 to 6 with the real backend
 
 ## Notes
 
 - A row that opens instead of a table with a column per stock: a table does not fit on a phone with more than two stocks.
 - `formatAmount` and `parseUnsigned` from `src/amount.ts` fit as they are; the currency is written behind the number.
+- Steps 1 to 7 were checked with the in-memory stub, `src/ranges/stubApi.ts`, and a stubbed sign-in, at 320, 375 and 1280 px and
+  with the keyboard only. A real phone and a real screen reader were not tried.
+- The types are written by hand in `src/ranges/api.ts` until 006-01 is merged. Step 8 replaces them with the generated ones.
+- The rules of the form are in `checkStock`, which reads the typed texts and gives back a problem per field. Whether a ticker is
+  already in the list is checked by the form, because only there it is a mistake.
+- A ticker is typed in any case and saved in capitals. The field asks phones for capitals and does not rewrite what is typed.
+- A note over 500 characters is refused with its length. A limit on the field would cut a pasted text without a word.
+- A ticker that another device has just added is refused by the server. The list is then loaded, and the next press explains it at
+  the field.
+- Numbers typed for a stock that got another currency on another device are not sent, as in the portfolio. The next press
+  saves them.
+- There is no total to keep on top, so only the messages stay there: a stock deleted elsewhere, and data that may be old.
+- After closing the form of a line deleted elsewhere, the focus got lost with its button. Fixed in `useLineEditor`, so also for the
+  other screens.

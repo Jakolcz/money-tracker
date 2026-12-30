@@ -5,6 +5,7 @@ import { HistoryPage } from './history/HistoryPage.tsx'
 import { Layout } from './Layout.tsx'
 import { Message } from './Message.tsx'
 import { PortfolioPage } from './portfolio/PortfolioPage.tsx'
+import { RangesPage } from './ranges/RangesPage.tsx'
 
 export function App() {
   const { pathname } = useLocation()
@@ -36,6 +37,7 @@ export function App() {
             <Route path="/rozpocet/:month" element={<MonthPage />} />
             <Route path="/portfolio" element={<PortfolioPage />} />
             <Route path="/vyvoj" element={<HistoryPage />} />
+            <Route path="/pasma" element={<RangesPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
