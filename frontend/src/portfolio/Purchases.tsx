@@ -1,5 +1,6 @@
 import { useRef } from 'react'
-import { formatCzk, formatQuantity, unitOf } from '../amount.ts'
+import { type Currency, formatCzk, formatQuantity, unitOf } from '../amount.ts'
+import { ApiError } from '../api/client.ts'
 import { Button } from '../Button.tsx'
 import { formatDay } from '../day.ts'
 import { AddNew } from '../editing/AddNew.tsx'
@@ -8,8 +9,8 @@ import { mayMoveFocus } from '../editing/focus.ts'
 import { isGone } from '../editing/useLineEditor.ts'
 import { type Save, useChoice } from '../editing/useSaved.ts'
 import { errorText } from '../errorText.ts'
-import { addPurchase, deletePurchase, type Line, type Portfolio, type Purchase, type PurchaseRequest } from './api.ts'
-import { PurchaseForm } from './PurchaseForm.tsx'
+import { addPurchase, deletePurchase, type Line, linesOf, loadPortfolio, type Portfolio, type Purchase } from './api.ts'
+import { PurchaseForm, type TypedPurchase } from './PurchaseForm.tsx'
 
 type Props = {
   line: Line
@@ -21,6 +22,23 @@ type Props = {
 
 export function Purchases({ line, save, refresh, onDeleted }: Props) {
   const unit = unitOf[line.currency]
+
+  /**
+   * The server does not learn what currency the quantity was typed in. So the portfolio is loaded right before, and
+   * when the line has another one, the screen shows it and nothing is saved.
+   */
+  async function add({ typedIn, ...purchase }: TypedPurchase) {
+    let changed: Currency | undefined
+    await save(async () => {
+      const portfolio = await loadPortfolio()
+      const latest = linesOf(portfolio).find(({ id }) => id === line.id)?.currency
+      if (latest === 'CZK' || latest !== typedIn.current) changed = latest
+      return changed ? portfolio : addPurchase(line.id, purchase)
+    })
+    if (!changed) return
+    typedIn.current = changed
+    throw new ApiError(`${line.id} has another currency`, 409)
+  }
 
   return (
     <div className="mb-3 border-l-4 border-neutral-200 pl-3">
@@ -37,7 +55,7 @@ export function Purchases({ line, save, refresh, onDeleted }: Props) {
       )}
       <AddNew
         what="nákup"
-        add={(purchase: PurchaseRequest) => save(() => addPurchase(line.id, purchase))}
+        add={add}
         refresh={refresh}
         form={(props) => <PurchaseForm currency={line.currency} {...props} />}
       />

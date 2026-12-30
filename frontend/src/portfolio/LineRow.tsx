@@ -57,7 +57,10 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
   const { editing, refocus, edit, form } = useLineEditor<Line, LineRequest>({
     line,
     typed: draft !== undefined || showPurchases,
-    update: (change) => update(change, opened.current),
+    async update(change) {
+      await update(change, opened.current)
+      if (change.currency === 'CZK') setShowPurchases(false)
+    },
     remove: () => save(() => deleteLine(line.id)),
     onDeleted,
     onGone,
@@ -90,7 +93,8 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
           refocus={refocus}
         />
       )}
-      {line.currency !== 'CZK' && (
+      {/* A purchase being typed must not vanish when the line gets CZK on another device. */}
+      {(line.currency !== 'CZK' || showPurchases) && (
         <>
           {rate && (
             <p className="text-sm text-neutral-600">
