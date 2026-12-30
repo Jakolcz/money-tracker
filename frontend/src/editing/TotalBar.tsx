@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react'
+import { reserveRoom } from './reserveRoom.ts'
 
 type Props = {
   label: string
@@ -10,19 +11,6 @@ type Props = {
   children?: ReactNode
   /** With a ref, the total can take the focus. */
   ref?: Ref<HTMLParagraphElement>
-}
-
-/** Keeps a focused control clear of the bar, which grows with a long total or a message. */
-function reserveRoom(bar: HTMLDivElement) {
-  const { style } = document.documentElement
-  const observer = new ResizeObserver(() => {
-    style.scrollPaddingTop = `${bar.offsetHeight + 4}px`
-  })
-  observer.observe(bar)
-  return () => {
-    observer.disconnect()
-    style.scrollPaddingTop = ''
-  }
 }
 
 /** The number a screen is about. Stays on top while the lines below it are edited. */

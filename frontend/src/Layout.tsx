@@ -5,6 +5,7 @@ const links = [
   { to: '/', label: 'Rozpočet', current: /^\/($|rozpocet\/)/ },
   { to: '/portfolio', label: 'Portfolio', current: /^\/portfolio/ },
   { to: '/vyvoj', label: 'Vývoj', current: /^\/vyvoj/ },
+  { to: '/pasma', label: 'Pásma', current: /^\/pasma/ },
 ]
 
 export function Layout() {

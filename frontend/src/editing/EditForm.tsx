@@ -16,6 +16,9 @@ type Props = {
   children: ReactNode
 }
 
+/** The error is under the fields, and in a long form that can be off the screen. Leaves the focus where it is. */
+const scrollToError = (note: HTMLElement | null) => note?.scrollIntoView({ block: 'center' })
+
 /** The frame of every form: what was typed, the error of the last save, and the buttons. */
 export function EditForm(props: Props) {
   const { ref, label, state, closeQuestion, onSubmit, onClose, deleteQuestion, onDelete, children } = props
@@ -35,7 +38,11 @@ export function EditForm(props: Props) {
       className="my-3 space-y-4 rounded border border-neutral-400 p-3 aria-busy:opacity-60"
     >
       {children}
-      {errors.save && <ErrorNote>{errors.save}</ErrorNote>}
+      {errors.save && (
+        <div ref={scrollToError}>
+          <ErrorNote>{errors.save}</ErrorNote>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" look="primary">
           {saving ? 'Ukládám…' : closeQuestion ? 'Přidat' : 'Uložit'}

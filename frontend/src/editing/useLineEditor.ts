@@ -64,13 +64,14 @@ export function useLineEditor<L extends object, R extends object>(options: Optio
         } catch (error) {
           deleting.current = false
           if (!isGone(error)) throw error
-          close()
           onGone()
+          close()
         }
       },
       onClose() {
-        close()
+        // First, because it can move the focus. Closing would give it to a button that goes away with the line.
         if (gone) onGone()
+        close()
       },
     },
   }
