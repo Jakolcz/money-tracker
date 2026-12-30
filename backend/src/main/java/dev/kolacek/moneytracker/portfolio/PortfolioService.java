@@ -30,7 +30,7 @@ public class PortfolioService {
 
     /**
      * The lock that every change of the portfolio takes. The history takes it too, so a snapshot waits for a change that
-     * is being saved, and contains it.
+     * is being saved, and contains it. The stock ranges take it only to wait for each other.
      */
     public void lock(String ownerId) {
         items.lock(ownerId);

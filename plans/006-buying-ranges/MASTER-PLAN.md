@@ -1,6 +1,6 @@
 # 006 Buying ranges — master plan
 
-- **Status:** Planned
+- **Status:** In Progress
 - **Created:** 2026-12-30
 - **Updated:** 2026-12-30
 

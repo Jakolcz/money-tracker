@@ -23,8 +23,8 @@ Status: `Planned`, `In Progress`, `Blocked`, `Done`, `Cancelled`. Keep it in syn
 | **[005 History and goal](005-history/MASTER-PLAN.md)** | In Progress | 004 | 2026-12-28 |
 | [005-01 History API](005-history/01-history-api.md) | Done | 004-02 | 2026-12-28 |
 | [005-02 History screen](005-history/02-history-screen.md) | Done | 004-03, 005-01 | 2026-12-28 |
-| **[006 Buying ranges](006-buying-ranges/MASTER-PLAN.md)** | Planned | 004 | 2026-12-30 |
-| [006-01 Buying ranges API](006-buying-ranges/01-ranges-api.md) | Planned | 001-03, 004-02 | 2026-12-30 |
+| **[006 Buying ranges](006-buying-ranges/MASTER-PLAN.md)** | In Progress | 004 | 2026-12-30 |
+| [006-01 Buying ranges API](006-buying-ranges/01-ranges-api.md) | Done | 001-03, 004-02 | 2026-12-30 |
 | [006-02 Buying ranges screen](006-buying-ranges/02-ranges-screen.md) | Planned | 001-04, 004-03, 006-01 | 2026-12-30 |
 | [006-03 Suggestions from an LLM](006-buying-ranges/03-llm-suggestions.md) | Planned | 006-02 | 2026-12-30 |
 | **[007 Individual stocks](007-holdings/MASTER-PLAN.md)** | Planned | 004 | 2026-12-30 |

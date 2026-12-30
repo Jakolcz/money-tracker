@@ -1,6 +1,6 @@
 # 006-01 Buying ranges API
 
-- **Status:** Planned
+- **Status:** Done
 - **Created:** 2026-12-30
 - **Updated:** 2026-12-30
 
@@ -66,20 +66,22 @@ The screen (006-02) is built against this, so a change here needs a change there
 - 400 for: a ticker other than 1 to 15 of `A–Z`, `0–9`, `.` and `-`, starting with a letter or a digit; a currency other
   than three capital letters; a limit or price not above 0, with more than 2 decimals or 12 digits before them; limits
   that do not go down; a date in the future or outside the years 1 to 9999; a note over 500 characters.
+- A `PUT` with an unknown id gives 404 also when the ticker is taken. In a write, `price` and `note` can also be left out,
+  which is the same as null, and a note of only white space is stored as null.
 
 ## Steps
 
-1. [ ] Migration, entity and repository, every query filtered by `ownerId`
-2. [ ] The assessment as a pure function → verify: unit tests just above, at and just below each of the four limits, and
+1. [x] Migration, entity and repository, every query filtered by `ownerId`
+2. [x] The assessment as a pure function → verify: unit tests just above, at and just below each of the four limits, and
    without a price
-3. [ ] The four endpoints. Every write first takes `PortfolioService.lock`, as the history does
+3. [x] The four endpoints. Every write first takes `PortfolioService.lock`, as the history does
    → verify: a test for every rule in the contract
-4. [ ] Two additions of the same ticker at the same time (`Parallel`) → verify: one 201, one 409, one row, no 500
-5. [ ] Test every endpoint as a second user → verify: foreign rows never appear or change, a foreign id gives 404, and
+4. [x] Two additions of the same ticker at the same time (`Parallel`) → verify: one 201, one 409, one row, no 500
+5. [x] Test every endpoint as a second user → verify: foreign rows never appear or change, a foreign id gives 404, and
    both users can have the same ticker
-6. [ ] A date just after midnight in Prague, while it is still the previous day in UTC → verify: today in Prague is accepted
-7. [ ] Regenerate `frontend/src/api/schema.d.ts` → verify: only `price`, `assessment` and `note` are nullable
-8. [ ] Update the docs: the table, the calculation, the endpoints and the decision about the LLM in `docs/ARCHITECTURE.md`,
+6. [x] A date just after midnight in Prague, while it is still the previous day in UTC → verify: today in Prague is accepted
+7. [x] Regenerate `frontend/src/api/schema.d.ts` → verify: only `price`, `assessment` and `note` are nullable
+8. [x] Update the docs: the table, the calculation, the endpoints and the decision about the LLM in `docs/ARCHITECTURE.md`,
    the package `stock` in `CLAUDE.md`, and one saved range in what the native build has to prove (notes of 002-01)
 
 ## Notes
@@ -88,3 +90,13 @@ The screen (006-02) is built against this, so a change here needs a change there
   label here.
 - One date covers the price and the ranges, because both come from the same assessment. Whoever changes only the price by
   hand decides whether to move the date.
+- The last point of the contract was added while building; the rest is as planned. The types for the screen are
+  `StockRangeRequest`, `StockRangeResponse`, `StockRangesResponse` and `Assessment`.
+- A typed amount comes back from the write as it was typed (`200`) and from the next read with two decimals (`200.00`), as in
+  the history. In JSON it is the same number.
+- The date is mapped with `@JdbcTypeCode(SqlTypes.LOCAL_DATE)`. By default Hibernate goes through `java.sql.Date` and its old
+  calendar: `1000-02-28` was saved and then every read of the list was a 500, and the days from 5 to 14 October 1582 were
+  stored 10 days later. Every date column whose value a user types needs this.
+- Broken on purpose, and a test failed for each: the four owner filters, the lock in each of the three writes, Prague time
+  (replaced by UTC and by a fixed offset), each border of the ranges, limits that are equal, both 409 rules, the first year,
+  decimals, amounts of 0 and too large ones, the length and the characters of the texts, a date with a time, and the order.
