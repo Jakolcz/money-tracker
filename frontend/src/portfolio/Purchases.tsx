@@ -1,6 +1,5 @@
 import { useRef } from 'react'
-import { type Currency, formatCzk, formatQuantity, unitOf } from '../amount.ts'
-import { ApiError } from '../api/client.ts'
+import { formatCzk, formatQuantity, unitOf } from '../amount.ts'
 import { Button } from '../Button.tsx'
 import { formatDay } from '../day.ts'
 import { AddNew } from '../editing/AddNew.tsx'
@@ -8,9 +7,10 @@ import { ErrorNote } from '../editing/ErrorNote.tsx'
 import { mayMoveFocus } from '../editing/focus.ts'
 import { isGone } from '../editing/useLineEditor.ts'
 import { type Save, useChoice } from '../editing/useSaved.ts'
-import { errorText } from '../errorText.ts'
-import { addPurchase, deletePurchase, type Line, linesOf, loadPortfolio, type Portfolio, type Purchase } from './api.ts'
-import { PurchaseForm, type TypedPurchase } from './PurchaseForm.tsx'
+import { errorText, MessageError } from '../errorText.ts'
+import { addPurchase, deletePurchase, type Line, type Portfolio, type Purchase, type PurchaseRequest } from './api.ts'
+import { PurchaseForm } from './PurchaseForm.tsx'
+import { isConflict, useTypedFor } from './useTypedFor.ts'
 
 type Props = {
   line: Line
@@ -23,21 +23,24 @@ type Props = {
 export function Purchases({ line, save, refresh, onDeleted }: Props) {
   const unit = unitOf[line.currency]
 
-  /**
-   * The server does not learn what currency the quantity was typed in. So the portfolio is loaded right before, and
-   * when the line has another one, the screen shows it and nothing is saved.
-   */
-  async function add({ typedIn, ...purchase }: TypedPurchase) {
-    let changed: Currency | undefined
-    await save(async () => {
-      const portfolio = await loadPortfolio()
-      const latest = linesOf(portfolio).find(({ id }) => id === line.id)?.currency
-      if (latest === 'CZK' || latest !== typedIn.current) changed = latest
-      return changed ? portfolio : addPurchase(line.id, purchase)
+  const { typedFor, startTyping, saveTyped } = useTypedFor(line, save)
+
+  const add = (purchase: PurchaseRequest) =>
+    saveTyped({
+      // The server does not learn what currency the quantity was typed in.
+      load: true,
+      // The form has checked the quantity for the currency on the screen, which may be a third one.
+      refuse: ({ currency }, asked) => currency === 'CZK' || currency !== asked.currency || currency !== line.currency,
+      request: () => addPurchase(line.id, purchase),
     })
-    if (!changed) return
-    typedIn.current = changed
-    throw new ApiError(`${line.id} has another currency`, 409)
+
+  function explain(error: unknown): never {
+    if (!isConflict(error)) throw error
+    throw new MessageError(
+      typedFor.current.currency === 'CZK'
+        ? 'Neuloženo. Řádek je mezitím v Kč a k takovému se nákupy nezapisují.'
+        : 'Neuloženo. Řádek má mezitím jinou měnu. Zkontrolujte množství a uložte nákup znovu.',
+    )
   }
 
   return (
@@ -57,7 +60,14 @@ export function Purchases({ line, save, refresh, onDeleted }: Props) {
         what="nákup"
         add={add}
         refresh={refresh}
-        form={(props) => <PurchaseForm currency={line.currency} {...props} />}
+        form={({ onSave, ...props }) => (
+          <PurchaseForm
+            {...props}
+            currency={line.currency}
+            onTyping={startTyping}
+            onSave={(purchase) => onSave(purchase).catch(explain)}
+          />
+        )}
       />
       {line.purchases.length > 0 && (
         <ul aria-label={`Nákupy řádku ${line.name}`} className="mt-2 divide-y divide-neutral-200">

@@ -1,29 +1,29 @@
-import { type RefObject, useRef } from 'react'
 import { type Currency, parseUnsigned, unitOf } from '../amount.ts'
-import { ApiError } from '../api/client.ts'
 import { FIRST_DAY, pastDayProblem, today } from '../day.ts'
 import { AmountField } from '../editing/AmountField.tsx'
 import { EditForm } from '../editing/EditForm.tsx'
 import { TextField } from '../editing/TextField.tsx'
 import { useEditForm } from '../editing/useEditForm.ts'
-import { MessageError } from '../errorText.ts'
 import type { PurchaseRequest } from './api.ts'
 import { parseRate, suggestQuantity } from './suggestQuantity.ts'
 
 /** `quantity` is missing until it is typed by hand. Until then the field shows what comes out of the rate. */
 type Fields = { date: string; czk: string; rate: string; quantity?: string }
 
-/** `typedIn` is the currency that the quantity was typed in. After a conflict it is the one that the line has now. */
-export type TypedPurchase = PurchaseRequest & { typedIn: RefObject<Currency> }
-
-type Props = { currency: Currency; autoFocus: boolean; onSave: (purchase: TypedPurchase) => Promise<void>; onClose: () => void }
+type Props = {
+  currency: Currency
+  autoFocus: boolean
+  /** What depends on the currency is about to be typed. */
+  onTyping: () => void
+  onSave: (purchase: PurchaseRequest) => Promise<void>
+  onClose: () => void
+}
 
 const notAboveZero = (amount?: number) => (amount === 0 ? 'Napište částku větší než 0.' : undefined)
 
-export function PurchaseForm({ currency, autoFocus, onSave, onClose }: Props) {
+export function PurchaseForm({ currency, autoFocus, onTyping, onSave, onClose }: Props) {
   const state = useEditForm<Fields>({ date: today(), czk: '', rate: '' })
   const { fields, errors, saving, submit } = state
-  const typedIn = useRef(currency)
   const unit = unitOf[currency]
   const suggested = suggestQuantity(fields.czk, fields.rate, currency)
   const quantity = fields.quantity ?? suggested ?? ''
@@ -31,22 +31,8 @@ export function PurchaseForm({ currency, autoFocus, onSave, onClose }: Props) {
   const byHand = fields.quantity || undefined
 
   function change(values: Partial<Fields>) {
-    // An empty form can stay open for long.
-    if (!state.unsaved) typedIn.current = currency
+    if (!fields.rate && !fields.quantity) onTyping()
     state.change(values)
-  }
-
-  async function save(purchase: PurchaseRequest) {
-    try {
-      await onSave({ ...purchase, typedIn })
-    } catch (error) {
-      if (!(error instanceof ApiError && error.status === 409)) throw error
-      throw new MessageError(
-        typedIn.current === 'CZK'
-          ? 'Neuloženo. Řádek je mezitím v Kč a k takovému se nákupy nezapisují.'
-          : 'Neuloženo. Řádek má mezitím jinou měnu. Zkontrolujte množství a uložte nákup znovu.',
-      )
-    }
   }
 
   function send(form: HTMLFormElement) {
@@ -61,7 +47,7 @@ export function PurchaseForm({ currency, autoFocus, onSave, onClose }: Props) {
       // For a line that is in CZK by now, no quantity is right. Saving explains it.
       quantity: currency === 'CZK' ? undefined : (bought.error ?? notAboveZero(bought.amount)),
     }
-    submit(form, problems, () => save({ date: fields.date, czk: czk.amount!, quantity: bought.amount! }))
+    submit(form, problems, () => onSave({ date: fields.date, czk: czk.amount!, quantity: bought.amount! }))
   }
 
   return (

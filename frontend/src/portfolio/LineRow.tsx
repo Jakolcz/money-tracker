@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
 import { formatCzk, formatQuantity, unitOf } from '../amount.ts'
 import { formatDay } from '../day.ts'
-import { ApiError } from '../api/client.ts'
 import { useLineEditor } from '../editing/useLineEditor.ts'
 import type { Save } from '../editing/useSaved.ts'
 import { MessageError } from '../errorText.ts'
 import { AmountForm, type Draft } from './AmountForm.tsx'
-import { deleteLine, type Line, type LineRequest, linesOf, type Portfolio, type Rate, updateLine } from './api.ts'
+import { deleteLine, type Line, type LineRequest, type Portfolio, type Rate, updateLine } from './api.ts'
 import { LineForm } from './LineForm.tsx'
 import { Purchases } from './Purchases.tsx'
+import { isConflict, useTypedFor } from './useTypedFor.ts'
 
 type Props = {
   line: Line
@@ -28,39 +28,35 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
   const [showPurchases, setShowPurchases] = useState(false)
   const purchases = useRef<HTMLDivElement>(null)
   const purchasesButton = useRef<HTMLButtonElement>(null)
+  const pencil = useRef<HTMLButtonElement>(null)
+  /** For the amount in the list and for the form, because only one of them is there at a time. */
+  const { startTyping, saveTyped } = useTypedFor(line, save)
 
-  /** The line that the amount in the form is typed for. */
-  const opened = useRef(line)
-
-  /** `typedFor` is the line as it was when the amount was typed. */
-  async function update(change: Partial<LineRequest>, typedFor: Line) {
+  async function update(change: Partial<LineRequest>) {
+    const typed = 'amount' in change || 'currency' in change
     try {
-      await save((portfolio) => {
-        const latest = linesOf(portfolio).find((other) => other.id === line.id) ?? line
+      await saveTyped({
+        // The server refuses only another currency next to purchases. An amount in CZK is sent with its currency and
+        // cannot be next to purchases, so a line in CZK needs no other call.
+        load: typed && line.purchases.length === 0 && ('currency' in change || line.currency !== 'CZK'),
         // In another currency, or next to purchases that were not there, the amount would mean something else.
-        const otherMeaning =
-          latest.currency !== typedFor.currency || (latest.purchases.length > 0 && typedFor.purchases.length === 0)
-        if (otherMeaning && ('amount' in change || 'currency' in change)) {
-          opened.current = latest
-          throw new MessageError(
-            'Neuloženo. Řádek má mezitím jinou měnu nebo nové nákupy. Zkontrolujte částku a uložte ji znovu.',
-          )
-        }
-        return updateLine(latest, change)
+        refuse: (latest, asked) =>
+          typed &&
+          (latest.currency !== asked.currency || (latest.purchases.length > 0 && asked.purchases.length === 0)),
+        request: (latest) => updateLine(latest, change),
       })
     } catch (error) {
-      // Shows right away what is in the way, for example purchases that lock the currency.
-      if (error instanceof ApiError && error.status === 409) await refresh().catch(() => {})
-      throw error
+      if (!isConflict(error)) throw error
+      throw new MessageError(
+        'Neuloženo. Řádek má mezitím jinou měnu nebo nové nákupy. Zkontrolujte částku a uložte ji znovu.',
+      )
     }
+    if (change.currency === 'CZK') setShowPurchases(false)
   }
   const { editing, refocus, edit, form } = useLineEditor<Line, LineRequest>({
     line,
     typed: draft !== undefined || showPurchases,
-    async update(change) {
-      await update(change, opened.current)
-      if (change.currency === 'CZK') setShowPurchases(false)
-    },
+    update,
     remove: () => save(() => deleteLine(line.id)),
     onDeleted,
     onGone,
@@ -70,6 +66,8 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
     const typed = purchases.current?.querySelector('[data-unsaved]')
     if (typed && !window.confirm('Opravdu zahodit rozepsaný nákup?')) return
     setShowPurchases(!showPurchases)
+    // The button that was pressed goes away.
+    if (line.currency === 'CZK') (pencil.current ?? form.ref.current?.querySelector('button'))?.focus()
   }
 
   const unit = unitOf[line.currency]
@@ -77,19 +75,20 @@ export function LineRow({ line, rate, draft, onDraft, onNext, save, refresh, onD
   return (
     <li id={line.id} className="py-1">
       {editing ? (
-        <LineForm {...form} />
+        <LineForm {...form} onTyping={startTyping} />
       ) : (
         <AmountForm
           line={line}
           draft={draft}
-          onDraft={onDraft}
-          onSave={(amount, typedFor) => update({ amount }, typedFor)}
+          onDraft={(change) => {
+            if (!draft) startTyping()
+            onDraft(change)
+          }}
+          onSave={(amount) => update({ amount })}
           onNext={onNext}
           onGone={onGone}
-          onEdit={() => {
-            opened.current = line
-            edit()
-          }}
+          onEdit={edit}
+          button={pencil}
           refocus={refocus}
         />
       )}
