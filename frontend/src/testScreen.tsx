@@ -50,7 +50,7 @@ export const text = () => document.body.textContent.replace(/\s/g, ' ')
 
 /** Finds a control the way a screen reader names it, so a missing label fails the test. */
 export function control<T extends HTMLElement = HTMLInputElement>(name: string) {
-  const found = Array.from(document.querySelectorAll<HTMLElement>('input, select, button, a')).filter((element) => {
+  const found = Array.from(document.querySelectorAll<HTMLElement>('input, textarea, select, button, a')).filter((element) => {
     const label = document.querySelector(`label[for="${element.id}"]`) ?? element.closest('label') ?? element
     return (element.getAttribute('aria-label') ?? label.textContent).startsWith(name)
   })
@@ -65,7 +65,7 @@ export function click(name: string) {
 export function type(name: string, value: string) {
   return act(async () => {
     const input = control(name)
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }

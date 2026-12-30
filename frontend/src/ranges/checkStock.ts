@@ -5,6 +5,8 @@ import type { StockRequest } from './api.ts'
 /** What is typed, under the names from the API. */
 export type StockFields = Record<keyof StockRequest, string>
 
+export const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,14}$/
+
 function parsePrice(text: string): ParsedAmount {
   // `parseUnsigned` would leave it out, and the number would be saved in the currency of the stock.
   if (/Kč/i.test(text)) return { error: 'Napište jen číslo, bez měny.' }
@@ -15,6 +17,12 @@ function parsePrice(text: string): ParsedAmount {
 function limitProblem(limit: ParsedAmount, above: ParsedAmount) {
   if (limit.error || above.error) return limit.error
   return limit.amount! >= above.amount! ? `Musí být nižší než hranice nad ní (${formatAmount(above.amount!)}).` : undefined
+}
+
+function currencyProblem(typed: string) {
+  // In capitals, GBp would be saved as GBP, and 2 500 pence would become 2 500 pounds.
+  if (/^[A-Z]{2}[a-z]$/.test(typed)) return 'Tohle jsou pence nebo centy. Napište hlavní měnu, například GBP, a ceny v ní.'
+  return /^[A-Z]{3}$/i.test(typed) ? undefined : 'Napište měnu jako tři písmena, například USD.'
 }
 
 /** Reads the fields and says what is wrong with each of them. `stock` can be used only when nothing is. */
@@ -29,10 +37,10 @@ export function checkStock(fields: StockFields) {
   const note = fields.note.trim()
 
   const problems: { [field in keyof StockFields]?: string } = {
-    ticker: /^[A-Z0-9][A-Z0-9.-]{0,14}$/.test(ticker)
+    ticker: TICKER.test(ticker)
       ? undefined
       : 'Napište ticker: nejvýš 15 písmen bez diakritiky, číslic, teček a pomlček, na začátku písmeno nebo číslice.',
-    currency: /^[A-Z]{3}$/.test(currency) ? undefined : 'Napište měnu jako tři písmena, například USD.',
+    currency: currencyProblem(fields.currency.trim()),
     expensiveAbove: expensive.error,
     reasonableFrom: limitProblem(reasonable, expensive),
     attractiveFrom: limitProblem(attractive, reasonable),

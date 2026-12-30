@@ -10,6 +10,7 @@ import type { Save } from '../editing/useSaved.ts'
 import { addStock, type Stock, type StockRanges, type StockRequest } from './api.ts'
 import { StockForm } from './StockForm.tsx'
 import { StockRow } from './StockRow.tsx'
+import { Suggestions } from './Suggestions.tsx'
 
 type Props = {
   stocks: Stock[]
@@ -93,6 +94,9 @@ export function RangesView({ stocks, saving, outdated, save, refresh, focusTitle
           refresh={refresh}
           form={(props) => <StockForm {...props} taken={taken} />}
         />
+      </div>
+      <div className="mt-3">
+        <Suggestions stocks={stocks} save={save} />
       </div>
     </div>
   )
