@@ -184,6 +184,31 @@ test('a ticker that is there twice is saved only after one of the two is left ou
   expect(writes()).toEqual([{ ...ccc, currency: 'EUR' }, newAaa])
 })
 
+test('a ticker in two lists is there twice, too', async () => {
+  await open('/pasma')
+  await paste(`${JSON.stringify([ccc])} [1] ${JSON.stringify([{ ...ccc, currency: 'EUR' }, newAaa])}`)
+  expect(alerts()).toEqual(Array(2).fill(expect.stringContaining('Ticker: V odpovědi je víckrát')))
+  await save()
+  expect(writes()).toEqual([newAaa])
+})
+
+test('when one of the lists is cut off, the rest is saved and the message stays with the text', async () => {
+  await open('/pasma')
+  const answer = `${JSON.stringify([ccc])}\n${JSON.stringify([newAaa])}\n${JSON.stringify([newBbb]).slice(0, -20)}`
+  await paste(answer)
+  expect(alerts()).toEqual([expect.stringContaining('některé tituly chybí')])
+  expect(cards()).toHaveLength(2)
+  control('Uložit').focus()
+  await save()
+  expect(writes()).toEqual([ccc, newAaa])
+  expect(cards()).toEqual([])
+  expect(text()).toContain('Uloženo: CCC, AAA.')
+  expect(alerts()).toEqual([expect.stringContaining('některé tituly chybí')])
+  expect(control(ANSWER).value).toBe(answer)
+  expect(hasUnsaved()).toBe(true)
+  expect(document.activeElement).toBe(panel().querySelector('h2'))
+})
+
 test('a stock that is left out is not saved', async () => {
   await open('/pasma')
   await paste([newAaa, ccc])

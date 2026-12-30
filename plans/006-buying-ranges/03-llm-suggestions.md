@@ -44,9 +44,11 @@ Dnes je {datum}. Navrhni cenová pásma pro nákup těchto akcií: {tickery}.
    notes or anything from the portfolio
 2. [x] Copy it with one press → verify: when the browser refuses the clipboard, the prompt appears in a field to copy by
    hand
-3. [x] Read the answer: the first `[` followed by `{`, up to the last `]` with which it is valid JSON
+3. [x] Read the answer: every list in it, each from a `[` followed by `{` up to the last `]` with which it is valid JSON. When a
+   list is cut off or broken, say so; the stocks of the others can still be saved
    → verify: unit tests for a code block, the bare JSON, text before and after it, a source mark such as `[1]` on both
-   sides, an answer that was cut off, and one without data
+   sides, one block per stock, a source mark between two blocks, a good block followed by a cut-off one, an answer that was
+   cut off, and one without data
 4. [x] Check every stock with the rules of the form from 006-02, and show the problem at that stock. The others can still be
    saved → verify: limits in the wrong order, a missing field, a number written as text, three decimals, a date in the
    future, the same ticker twice
@@ -69,16 +71,22 @@ Dnes je {datum}. Navrhni cenová pásma pro nákup těchto akcií: {tickery}.
   and `170.000000000000001` would become 170. `1e3` and a number in quotes are refused.
 - The form cannot hold a malformed date, the answer can, so `readAnswer` checks that too. A missing field is a problem even
   where null is allowed, so that a saved price or note does not disappear by omission.
-- Only the first list in the answer is read. When an LLM gives every stock a code block of its own, the rest is not found. The
-  prompt asks for one block.
+- The prompt asks for one block, but an LLM can give every stock its own, so all lists are read, in their order. When one of them
+  is broken, the pasted text and the message stay even after the good stocks are saved. Stocks written as objects without a list
+  are not read.
 - The API has no versions, so the list is loaded right before every save, as in `saveByHand`. A stock that is not what the
   preview was compared with is not saved; its new values are shown, and the next press saves it. Between that load and the save
   another device can still get in, the same as on the history screen.
 - A stock that already has all the suggested values is not sent again. That is how a lost answer does not save twice.
 - Added against the plan: "Vynechat" at every stock. Without it, one invented price could be refused only by editing the JSON,
   or by refusing the whole answer. It also decides which of two suggestions for one ticker is used.
-- When nothing is left in the preview, the field with the answer is emptied. Editing the pasted text shows all its stocks again.
-- Checked with the in-memory stub and a stubbed sign-in at 320, 375 and 1280 px, and at 320 px with the keyboard only: answers in
-  prose with source marks, in a code block and as bare JSON, one without a price, the backend stopped after the first save, and a
-  change from another device. The browser there refused the clipboard, so a successful copy was checked only by a test with a
-  fake clipboard. The real backend, a real phone and a real LLM were not tried.
+- When nothing is left in the preview and no list was broken, the field with the answer is emptied. Editing the pasted
+  text shows all its stocks again.
+- Checked with the in-memory stub at 320, 375 and 1280 px, and at 320 px with the keyboard only: answers in prose with source
+  marks, in a code block and as bare JSON, and one without a price.
+- Checked against the real backend with locally signed tokens, on a throwaway database, at 375 px: new and replaced stocks in one
+  block each, one refused by the app and one by the server, a change from a second device after the preview was shown, the backend
+  stopped after the first of four saves and started again, and a save whose answer got lost. The rows in the database matched the
+  answer, nothing was there twice, and the stock of a second user did not change.
+- The sign-in was stubbed. The browser refused the clipboard, so a successful copy was checked only by a test with a fake
+  clipboard. A real phone, a real screen reader and a real LLM were not tried.

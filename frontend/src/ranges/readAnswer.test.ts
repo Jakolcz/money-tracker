@@ -45,9 +45,31 @@ test.each([
   expect(stocks(answer)).toEqual([aaa, bbb])
 })
 
+const block = (...items: object[]) => `\`\`\`json\n${JSON.stringify(items, null, 2)}\n\`\`\``
+
+test.each([
+  ['one block per stock', `### AAA\n${block(aaa)}\n\n### BBB\n${block(bbb)}\n`],
+  ['a source mark between two blocks', `${block(aaa)}\nZdroj: [1]\n${block(bbb)}\n[2]`],
+  ['two lists right behind each other', JSON.stringify([aaa]) + JSON.stringify([bbb])],
+])('the stocks of every list are read, in their order: %s', (_, answer) => {
+  expect(readAnswer(answer).error).toBeUndefined()
+  expect(stocks(answer)).toEqual([aaa, bbb])
+})
+
+test.each([
+  ['a good block followed by a cut-off one', `${block(aaa)}\n${block(bbb).slice(0, -40)}`],
+  ['a cut-off block with a source mark behind', `${block(aaa)}\n${block(bbb).slice(0, -40)} [1]`],
+  ['a broken block before a good one', `${block(bbb).replace('"currency"', 'currency')}\n${block(aaa)}`],
+])('%s: the good stocks are read, and it says that others are missing', (_, answer) => {
+  expect(stocks(answer)).toEqual([aaa])
+  expect(readAnswer(answer).error).toContain('některé tituly chybí')
+})
+
 test('brackets, quotes and digits in a note do not matter', () => {
-  const note = 'Podle [3] je "levná" {1e3} \\ 102.885 ]'
-  expect(stocks(`[1] ${JSON.stringify([{ ...aaa, note }])} [2]`)).toEqual([{ ...aaa, note }])
+  const note = 'Podle [3] je "levná" [{1e3}] \\ 102.885 ]'
+  const answer = `[1] ${JSON.stringify([{ ...aaa, note }])} [2]`
+  expect(stocks(answer)).toEqual([{ ...aaa, note }])
+  expect(readAnswer(answer).error).toBeUndefined()
 })
 
 test.each([

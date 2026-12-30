@@ -59,22 +59,40 @@ function readStock(item: unknown, quoted: unknown): Suggestion {
   return { written, problems: { ...problems, ...wrong }, stock }
 }
 
-/** Finds the stocks in the whole answer of an LLM, with all the text around them. */
-export function readAnswer(answer: string): { suggestions: Suggestion[]; error?: undefined } | { suggestions: []; error: string } {
-  // Not every `[`, because a source mark such as [1] has it too.
-  const start = answer.search(/\[\s*\{/)
-  if (start < 0) {
-    return { suggestions: [], error: 'V textu nejsou žádná data o pásmech. Vložte celou odpověď i s blokem kódu na konci.' }
-  }
+/** Reads the list that starts there, up to the last `]` with which it is valid JSON. Undefined when there is none. */
+function readList(answer: string, start: number) {
   for (let end = answer.lastIndexOf(']'); end > start; end = answer.lastIndexOf(']', end - 1)) {
     const json = answer.slice(start, end + 1)
     try {
       const items: unknown[] = JSON.parse(json)
       const quoted: unknown[] = JSON.parse(quoteNumbers(json))
-      return { suggestions: items.map((item, index) => readStock(item, quoted[index])) }
+      return { end, stocks: items.map((item, index) => readStock(item, quoted[index])) }
     } catch {
-      // Ends with a source mark, or the data are not whole.
+      // Ends with a source mark or with another list, or the data are not whole.
     }
   }
-  return { suggestions: [], error: 'Data v odpovědi nejsou celá nebo mají chybu. Zkopírujte celou odpověď, nebo si o data řekněte znovu.' }
+}
+
+/** Finds the stocks in the whole answer of an LLM, with all the text around them. With an error, some can be missing. */
+export function readAnswer(answer: string): { suggestions: Suggestion[]; error?: string } {
+  const suggestions: Suggestion[] = []
+  let broken = false
+  let read = 0
+  // Not every `[`, because a source mark such as [1] has it too. Every list, because each stock can have its own.
+  for (const { index } of answer.matchAll(/\[\s*\{/g)) {
+    if (index < read) continue
+    const list = readList(answer, index)
+    if (list) {
+      suggestions.push(...list.stocks)
+      read = list.end
+    } else broken = true
+  }
+  if (broken) {
+    const what = suggestions.length > 0
+      ? 'Část dat v odpovědi není celá nebo má chybu, takže tu některé tituly chybí.'
+      : 'Data v odpovědi nejsou celá nebo mají chybu.'
+    return { suggestions, error: `${what} Zkopírujte celou odpověď, nebo si o data řekněte znovu.` }
+  }
+  if (suggestions.length > 0) return { suggestions }
+  return { suggestions, error: 'V textu nejsou žádná data o pásmech. Vložte celou odpověď i s blokem kódu na konci.' }
 }

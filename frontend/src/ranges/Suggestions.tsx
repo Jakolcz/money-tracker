@@ -80,7 +80,7 @@ function Panel({ stocks, save, onClose }: Props & { onClose: () => void }) {
   const [failures, setFailures] = useState<{ [position: number]: string }>({})
   const [saving, setSaving] = useState(false)
 
-  const { suggestions, error } = answer.trim() ? readAnswer(answer) : { suggestions: [], error: undefined }
+  const { suggestions, error } = answer.trim() ? readAnswer(answer) : { suggestions: [] }
   const left = suggestions
     .map((suggestion, position) => ({ ...suggestion, position }))
     .filter(({ position }) => !done.includes(position))
@@ -90,7 +90,8 @@ function Panel({ stocks, save, onClose }: Props & { onClose: () => void }) {
       return { ...suggestion, problems: { ...suggestion.problems, ticker } }
     })
   const ready = left.filter(({ problems }) => !Object.values(problems).some(Boolean))
-  if (suggestions.length > 0 && left.length === 0) setAnswer('')
+  // With an error, stocks are missing, so the text stays and says so.
+  if (suggestions.length > 0 && left.length === 0 && !error) setAnswer('')
 
   // The focused button goes away with a stock that is saved or left out, or with the last one that can be saved.
   useEffect(() => {
