@@ -327,6 +327,19 @@ class PortfolioResourceTest {
         assertTrue(portfolio.contains("\"czk\":999999999999.99,"), portfolio);
     }
 
+    /**
+     * Days that the old calendar in java.sql.Date does not have, or has elsewhere. Read many times, because the driver
+     * switches to its binary format, which breaks other days, only after a few runs of a query.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"1000-02-28", "1582-10-10"})
+    void keepsDaysOfTheOldCalendar(String date) {
+        addPurchase(owner, addItem(owner, EUROS), purchase(date, "1", "1"));
+        for (int i = 0; i < 10; i++) {
+            get(owner).statusCode(200).body("types[0].items[0].purchases.date", contains(date));
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {

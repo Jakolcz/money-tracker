@@ -317,6 +317,22 @@ class HistoryResourceTest {
         assertTrue(saved.contains("\"amount\":999999999999.99,"), saved);
     }
 
+    /**
+     * Days that the old calendar in java.sql.Date does not have, or has elsewhere. Read many times, because the driver
+     * switches to its binary format, which breaks other days, only after a few runs of a query.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"1000-02-28", "1582-10-10"})
+    void keepsDaysOfTheOldCalendar(String date) {
+        save(owner, date, "1").statusCode(200);
+        for (int i = 0; i < 10; i++) {
+            get(owner).statusCode(200).body("snapshots.date", contains(date));
+        }
+        save(owner, date, "2").statusCode(200);
+        get(owner).statusCode(200).body("snapshots.date", contains(date)).body("snapshots.total", contains(2f));
+        delete(owner, date).statusCode(200).body("snapshots", empty());
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {
