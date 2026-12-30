@@ -7,9 +7,10 @@ import { ErrorNote } from '../editing/ErrorNote.tsx'
 import { mayMoveFocus } from '../editing/focus.ts'
 import { isGone } from '../editing/useLineEditor.ts'
 import { type Save, useChoice } from '../editing/useSaved.ts'
-import { errorText } from '../errorText.ts'
+import { errorText, MessageError } from '../errorText.ts'
 import { addPurchase, deletePurchase, type Line, type Portfolio, type Purchase, type PurchaseRequest } from './api.ts'
 import { PurchaseForm } from './PurchaseForm.tsx'
+import { isConflict, useTypedFor } from './useTypedFor.ts'
 
 type Props = {
   line: Line
@@ -21,6 +22,26 @@ type Props = {
 
 export function Purchases({ line, save, refresh, onDeleted }: Props) {
   const unit = unitOf[line.currency]
+
+  const { typedFor, startTyping, saveTyped } = useTypedFor(line, save)
+
+  const add = (purchase: PurchaseRequest) =>
+    saveTyped({
+      // The server does not learn what currency the quantity was typed in.
+      load: true,
+      // The form has checked the quantity for the currency on the screen, which may be a third one.
+      refuse: ({ currency }, asked) => currency === 'CZK' || currency !== asked.currency || currency !== line.currency,
+      request: () => addPurchase(line.id, purchase),
+    })
+
+  function explain(error: unknown): never {
+    if (!isConflict(error)) throw error
+    throw new MessageError(
+      typedFor.current.currency === 'CZK'
+        ? 'Neuloženo. Řádek je mezitím v Kč a k takovému se nákupy nezapisují.'
+        : 'Neuloženo. Řádek má mezitím jinou měnu. Zkontrolujte množství a uložte nákup znovu.',
+    )
+  }
 
   return (
     <div className="mb-3 border-l-4 border-neutral-200 pl-3">
@@ -37,9 +58,16 @@ export function Purchases({ line, save, refresh, onDeleted }: Props) {
       )}
       <AddNew
         what="nákup"
-        add={(purchase: PurchaseRequest) => save(() => addPurchase(line.id, purchase))}
+        add={add}
         refresh={refresh}
-        form={(props) => <PurchaseForm currency={line.currency} {...props} />}
+        form={({ onSave, ...props }) => (
+          <PurchaseForm
+            {...props}
+            currency={line.currency}
+            onTyping={startTyping}
+            onSave={(purchase) => onSave(purchase).catch(explain)}
+          />
+        )}
       />
       {line.purchases.length > 0 && (
         <ul aria-label={`Nákupy řádku ${line.name}`} className="mt-2 divide-y divide-neutral-200">

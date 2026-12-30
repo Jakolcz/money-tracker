@@ -155,6 +155,8 @@ test('typing on while answers arrive loses nothing, and every save builds on the
 
   await letGo()
   expect(value('Mince, částka')).toBe('0,02')
+  // A line that is not in CZK is looked at before it is saved.
+  await letGo()
   await letGo()
   expect([value('Fond, částka'), value('Mince, částka'), value('Hotovost, částka')]).toEqual(['12000', '0,02', '3'])
   expect(status()).toBe('Celkem 57 700,00 Kč')
@@ -381,7 +383,7 @@ test('the currency cannot be changed while the line has purchases', async () => 
   await type('Poznámka', 'peněženka')
   addElsewhere('coin')
   await submit('Název')
-  expect(alerts()).toEqual([expect.stringContaining('změnilo na jiném zařízení')])
+  expect(alerts()).toEqual([expect.stringContaining('nové nákupy')])
 
   // Now the form knows about it, and the rest can be saved.
   expect([control('BTC').checked, control('EUR').disabled]).toEqual([true, true])
@@ -475,7 +477,7 @@ test('an amount typed before purchases came from another device is not added to 
   addElsewhere('coin')
   await comeBack()
   await submit('Mince, částka')
-  expect(alerts()).toEqual([expect.stringContaining('jinou měnu nebo nové nákupy')])
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu, částku nebo nové nákupy')])
   expect(stored('coin')?.amount).toBe(0.01)
   expect(value('Mince, částka v BTC mimo nákupy')).toBe('0,02')
   expect(text()).toContain('Sem patří jen množství mimo ně')
@@ -528,6 +530,252 @@ test('an amount remembers its currency even after a failed save', async () => {
   await submit('Fond, částka v EUR')
   expect(alerts()).toEqual([expect.stringContaining('jinou měnu')])
   expect(stored('fund')?.amount).toBe(10000)
+})
+
+test('an amount typed before purchases came is not added to them even when the screen already shows them', async () => {
+  await open('/portfolio')
+  await type('Mince, částka', '0,02')
+  addElsewhere('coin')
+  await type('Fond, částka', '11000')
+  await submit('Fond, částka')
+  await submit('Mince, částka v BTC mimo nákupy')
+  expect(alerts()).toEqual([expect.stringContaining('nové nákupy')])
+  expect(stored('coin')?.amount).toBe(0.01)
+
+  // Explained once is enough.
+  await submit('Mince, částka')
+  expect(stored('coin')?.amount).toBe(0.02)
+  expect(alerts()).toEqual([])
+})
+
+test('an amount in the form is not saved in another currency even when another save has already shown it', async () => {
+  await open('/portfolio')
+  await click('Upravit řádek Fond')
+  await type('Částka (Kč)', '7000')
+  stored('fund')!.currency = 'EUR'
+  await type('Mince, částka', '0,02')
+  await submit('Mince, částka')
+  expect(value('Částka (EUR)')).toBe('7000')
+
+  await submit('Název')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu')])
+  expect(stored('fund')?.amount).toBe(10000)
+  // Explained once is enough.
+  await submit('Název')
+  expect(stored('fund')).toMatchObject({ currency: 'EUR', amount: 7000 })
+  expect(alerts()).toEqual([])
+})
+
+test('an amount in the form is not added to purchases even when another save has already shown them', async () => {
+  await open('/portfolio')
+  await click('Upravit řádek Mince')
+  await type('Částka (BTC)', '0,02')
+  addElsewhere('coin')
+  await type('Fond, částka', '11000')
+  await submit('Fond, částka')
+  expect(value('Množství mimo nákupy (BTC)')).toBe('0,02')
+
+  await submit('Název')
+  expect(alerts()).toEqual([expect.stringContaining('nové nákupy')])
+  expect(stored('coin')?.amount).toBe(0.01)
+  await submit('Název')
+  expect(stored('coin')?.amount).toBe(0.02)
+  expect(alerts()).toEqual([])
+})
+
+test('a form opened after the currency has changed is saved at the first press', async () => {
+  await open('/portfolio')
+  stored('fund')!.currency = 'EUR'
+  await comeBack()
+  await click('Upravit řádek Fond')
+  await type('Částka (EUR)', '7000')
+  await submit('Název')
+  expect(alerts()).toEqual([])
+  expect(stored('fund')?.amount).toBe(7000)
+})
+
+/** Another device logs the whole amount of a line as its first purchase, and nothing on this page shows it. */
+function moveElsewhere(id: string) {
+  stored(id)!.purchases.push({ id: 'elsewhere', date: '2027-01-01', czk: 100, quantity: stored(id)!.amount })
+  stored(id)!.amount = 0
+}
+
+test.each([
+  ['in the list', () => type('Mince, částka', '0,02'), () => submit('Mince, částka')],
+  ['in the list and sent from the bar', () => type('Mince, částka', '0,02'), async () => {
+    await click('Uložit všechny')
+    await settle()
+  }],
+  ['in the form', async () => {
+    await click('Upravit řádek Mince')
+    await type('Částka (BTC)', '0,02')
+  }, () => submit('Název')],
+])('an amount typed %s is not added to first purchases that nothing has shown', async (_, typeAmount, send) => {
+  await open('/portfolio')
+  await typeAmount()
+  moveElsewhere('coin')
+  await send()
+  expect(alerts()).toEqual([expect.stringContaining('nové nákupy')])
+  expect(stored('coin')?.amount).toBe(0)
+  expect(document.querySelector<HTMLInputElement>('li#coin input[name=amount]')?.value).toBe('0,02')
+  expect(text()).toContain('mimo n')
+
+  await send()
+  expect(stored('coin')?.amount).toBe(0.02)
+  expect(alerts()).toEqual([])
+})
+
+test('an amount typed in a newly chosen currency is not added to purchases that nothing has shown', async () => {
+  await open('/portfolio')
+  await click('Upravit řádek Fond')
+  await click('EUR')
+  await type('Částka (EUR)', '400')
+  Object.assign(stored('fund')!, { currency: 'EUR', amount: 0 })
+  addElsewhere('fund')
+  await submit('Název')
+  expect(alerts()).toEqual([expect.stringContaining('nové nákupy')])
+  expect(stored('fund')?.amount).toBe(0)
+  await submit('Název')
+  expect(stored('fund')?.amount).toBe(400)
+})
+
+test('an amount typed in CZK stays in CZK when nothing has shown another currency', async () => {
+  await open('/portfolio')
+  await type('Fond, částka', '7000')
+  Object.assign(stored('fund')!, { currency: 'EUR', amount: 400 })
+  await submit('Fond, částka')
+  expect(stored('fund')).toMatchObject({ currency: 'CZK', amount: 7000 })
+  // A line in CZK is saved with a single call, so that a round over many of them stays fast.
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
+test('an amount typed in CZK for a line that got purchases is refused once', async () => {
+  await open('/portfolio')
+  await type('Fond, částka', '7000')
+  Object.assign(stored('fund')!, { currency: 'EUR', amount: 400 })
+  addElsewhere('fund')
+  await submit('Fond, částka')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu, částku nebo nové nákupy')])
+  expect(value('Fond, částka v EUR mimo nákupy')).toBe('7000')
+  await submit('Fond, částka')
+  expect(stored('fund')).toMatchObject({ currency: 'EUR', amount: 7000 })
+  expect(alerts()).toEqual([])
+})
+
+test.each([
+  ['another currency', () => (stored('fund')!.currency = 'BTC')],
+  ['a first purchase', () => addElsewhere('fund')],
+])('after a refusal, %s is refused again, even when another save has already shown it', async (_, changeAgain) => {
+  await open('/portfolio')
+  await type('Fond, částka', '7000')
+  stored('fund')!.currency = 'EUR'
+  await comeBack()
+  await submit('Fond, částka')
+  expect(alerts()).toHaveLength(1)
+
+  changeAgain()
+  await type('Mince, částka', '0,02')
+  await submit('Mince, částka')
+  await submit('Fond, částka')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu, částku nebo nové nákupy')])
+  expect(stored('fund')?.amount).toBe(10000)
+  await submit('Fond, částka')
+  expect(stored('fund')?.amount).toBe(7000)
+})
+
+test('an amount sent before the refusal of the one before it is refused, too', async () => {
+  await open('/portfolio')
+  stored('coin')!.currency = 'EUR'
+  const letGo = holdAnswers()
+  await type('Mince, částka', '0,02')
+  await submit('Mince, částka')
+  await type('Mince, částka', '0,03')
+  await submit('Mince, částka')
+  while (waiting.length) await letGo()
+  expect(stored('coin')?.amount).toBe(0.01)
+  expect(alerts()).toHaveLength(1)
+  expect(value('Mince, částka')).toBe('0,03')
+})
+
+test('a currency chosen for the amount on the screen is not saved with another amount', async () => {
+  await open('/portfolio')
+  await click('Upravit řádek Fond')
+  await click('EUR')
+  stored('fund')!.amount = 50000
+  await submit('Název')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu, částku nebo nové nákupy')])
+  expect(stored('fund')).toMatchObject({ currency: 'CZK', amount: 50000 })
+  expect([control('EUR').checked, value('Částka (EUR)')]).toEqual([true, '50 000,00'])
+
+  await submit('Název')
+  expect(stored('fund')).toMatchObject({ currency: 'EUR', amount: 50000 })
+  expect(alerts()).toEqual([])
+})
+
+test.each([
+  ['Název', { name: 'Jiný', amount: 50000 }],
+  ['Poznámka', { note: 'Jiný', amount: 50000 }],
+])('%s alone is saved next to another amount', async (field, saved) => {
+  await open('/portfolio')
+  await click('Upravit řádek Fond')
+  await type(field, 'Jiný')
+  stored('fund')!.amount = 50000
+  await comeBack()
+  await submit('Název')
+  expect(alerts()).toEqual([])
+  expect(stored('fund')).toMatchObject(saved)
+})
+
+test.each([
+  ['the amount of a line with purchases', 'Eura', 'Množství mimo nákupy', '150'],
+  ['a note', 'Mince', 'Poznámka', 'peněženka'],
+])('%s is saved with a single call', async (_, name, field, typed) => {
+  await open('/portfolio')
+  await click(`Upravit řádek ${name}`)
+  fetchMock.mockClear()
+  await type(field, typed)
+  await submit('Název')
+  expect(writes()).toHaveLength(1)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
+test('an amount typed in the list after the currency has changed is saved at the first press', async () => {
+  await open('/portfolio')
+  stored('fund')!.currency = 'EUR'
+  await comeBack()
+  await type('Fond, částka v EUR', '7000')
+  await submit('Fond, částka')
+  expect(alerts()).toEqual([])
+  expect(stored('fund')).toMatchObject({ currency: 'EUR', amount: 7000 })
+})
+
+test.each([
+  ['an amount typed', () => type('Částka (Kč)', '7000')],
+  ['a currency chosen', () => click('EUR')],
+])('%s before the currency has changed is refused, even when a note is typed after it', async (_, change) => {
+  await open('/portfolio')
+  await click('Upravit řádek Fond')
+  await change()
+  Object.assign(stored('fund')!, { currency: 'BTC', amount: 0.5 })
+  await type('Mince, částka', '0,02')
+  await submit('Mince, částka')
+  await type('Poznámka', 'měsíčně')
+  await submit('Název')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu')])
+  expect(stored('fund')).toMatchObject({ currency: 'BTC', amount: 0.5, note: null })
+})
+
+test('an amount typed in the form after the currency has changed is saved at the first press', async () => {
+  await open('/portfolio')
+  await click('Upravit řádek Fond')
+  await type('Poznámka', 'měsíčně')
+  stored('fund')!.currency = 'EUR'
+  await type('Mince, částka', '0,02')
+  await submit('Mince, částka')
+  await type('Částka (EUR)', '7000')
+  await submit('Název')
+  expect(alerts()).toEqual([])
+  expect(stored('fund')).toMatchObject({ currency: 'EUR', amount: 7000, note: 'měsíčně' })
 })
 
 test('while an amount is being saved, the pencil waits, so a failure stays visible', async () => {
@@ -665,8 +913,8 @@ test.each([
   const letGo = holdAnswers()
   await send()
   control('Fond, částka').focus()
-  await letGo()
-  expect(waiting).toHaveLength(0)
+  do await letGo()
+  while (waiting.length)
   expect(document.activeElement).toBe(control('Fond, částka'))
 })
 
@@ -771,6 +1019,136 @@ test('a purchase whose answer got lost is not added twice', async () => {
   expect(alerts()).toEqual([expect.stringContaining('Není jisté, jestli se nákup uložil')])
   expect(control('Nákupy řádku Eura').textContent).toContain('(3)')
   expect(value('Zaplaceno')).toBe('1000')
+})
+
+/** Another device changes the currency of a line, and this page finds out at once or not at all. */
+const currencyChanges: [string, (id: string, currency: StoredLine['currency']) => Promise<void>][] = [
+  ['nothing has shown', async (id, currency) => {
+    stored(id)!.currency = currency
+  }],
+  ['another save has already shown', async (id, currency) => {
+    stored(id)!.currency = currency
+    await type('Fond, částka', '11000')
+    await submit('Fond, částka')
+  }],
+]
+
+test.each(currencyChanges)('a purchase is not saved in another currency that %s', async (_, changeElsewhere) => {
+  api.store.lines.push(structuredClone(plainEuro))
+  await open('/portfolio')
+  await click('Nákupy řádku Hotovost')
+  await click('Přidat nákup')
+  await type('Zaplaceno', '1000')
+  await type('Množství (EUR)', '40')
+  await changeElsewhere('plain', 'BTC')
+  await submit('Zaplaceno')
+  expect(alerts()).toEqual([expect.stringContaining('Neuloženo. Řádek má mezitím jinou měnu')])
+  expect(stored('plain')?.purchases).toEqual([])
+  expect([value('Zaplaceno'), value('Množství (BTC)')]).toEqual(['1000', '40'])
+
+  // Explained once is enough.
+  await submit('Zaplaceno')
+  expect(stored('plain')?.purchases).toMatchObject([{ czk: 1000, quantity: 40 }])
+  expect(alerts()).toEqual([])
+})
+
+test.each(currencyChanges)('a purchase typed for a line that got CZK stays when %s it', async (_, changeElsewhere) => {
+  await open('/portfolio')
+  await click('Nákupy řádku Mince')
+  await click('Přidat nákup')
+  await type('Zaplaceno', '1000')
+  await type('Množství (BTC)', '0,0005')
+  await changeElsewhere('coin', 'CZK')
+  // Such a line has no purchases, so trying again does not help.
+  for (let i = 0; i < 2; i++) {
+    await submit('Zaplaceno')
+    expect(alerts()).toEqual([expect.stringContaining('Neuloženo. Řádek je mezitím v Kč')])
+    expect([value('Zaplaceno'), value('Množství')]).toEqual(['1000', '0,0005'])
+  }
+  expect(stored('coin')?.purchases).toEqual([])
+
+  await click('Nákupy řádku Mince')
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(text()).not.toContain('Nákupy řádku Mince')
+})
+
+test('a purchase typed after the currency has changed is saved at the first press, even in a form opened before', async () => {
+  api.store.lines.push(structuredClone(plainEuro))
+  await open('/portfolio')
+  await click('Nákupy řádku Hotovost')
+  await click('Přidat nákup')
+  stored('plain')!.currency = 'BTC'
+  await comeBack()
+  await type('Zaplaceno', '1000')
+  await type('Množství (BTC)', '0,0005')
+  await submit('Zaplaceno')
+  expect(alerts()).toEqual([])
+  expect(stored('plain')?.purchases).toMatchObject([{ czk: 1000, quantity: 0.0005 }])
+})
+
+test('a purchase is not stuck when the currency goes to CZK and back', async () => {
+  await open('/portfolio')
+  await click('Nákupy řádku Mince')
+  await click('Přidat nákup')
+  await type('Zaplaceno', '1000')
+  await type('Množství (BTC)', '0,0005')
+  stored('coin')!.currency = 'CZK'
+  await type('Fond, částka', '11000')
+  await submit('Fond, částka')
+  expect(value('Množství (Kč)')).toBe('0,0005')
+
+  stored('coin')!.currency = 'BTC'
+  await submit('Zaplaceno')
+  expect(alerts()).toEqual([expect.stringContaining('jinou měnu')])
+  expect(value('Množství (BTC)')).toBe('0,0005')
+  await submit('Zaplaceno')
+  expect(stored('coin')?.purchases).toMatchObject([{ czk: 1000, quantity: 0.0005 }])
+  expect(alerts()).toEqual([])
+})
+
+test.each([
+  ['typed before the change is refused, even when the price is typed after it', ['Množství', 'Zaplaceno'], 1],
+  ['typed after the change is saved, even when the price was typed before it', ['Zaplaceno', 'Množství'], 0],
+  ['suggested from a rate typed before the change is refused', ['Kurz', 'Zaplaceno'], 1],
+])('a quantity %s', async (_, [first, second], refusals) => {
+  api.store.lines.push(structuredClone(plainEuro))
+  await open('/portfolio')
+  await click('Nákupy řádku Hotovost')
+  await click('Přidat nákup')
+  await type(first, '40')
+  stored('plain')!.currency = 'BTC'
+  await type('Fond, částka', '11000')
+  await submit('Fond, částka')
+  await type(second, '40')
+  await submit('Zaplaceno')
+  expect(alerts()).toHaveLength(refusals)
+  expect(stored('plain')?.purchases).toHaveLength(1 - refusals)
+})
+
+test.each([
+  ['the pencil', async () => {}, '✎'],
+  ['its open form', () => click('Upravit řádek Mince'), 'Uložit'],
+])('closing the purchases of a line that got CZK gives the focus to %s', async (_, prepare, button) => {
+  await open('/portfolio')
+  await prepare()
+  await click('Nákupy řádku Mince')
+  stored('coin')!.currency = 'CZK'
+  await comeBack()
+  control('Nákupy řádku Mince').focus()
+  await click('Nákupy řádku Mince')
+  expect(text()).not.toContain('Nákupy řádku Mince')
+  expect(document.activeElement?.closest('li')?.id).toBe('coin')
+  expect(document.activeElement?.textContent).toBe(button)
+})
+
+test('open purchases go away when the line is changed to CZK here', async () => {
+  await open('/portfolio')
+  await click('Nákupy řádku Mince')
+  await click('Upravit řádek Mince')
+  await click('CZK')
+  await submit('Název')
+  expect(stored('coin')?.currency).toBe('CZK')
+  expect(text()).not.toContain('Nákupy řádku Mince')
 })
 
 test('closing the purchases with something typed asks first', async () => {

@@ -16,21 +16,24 @@ type Props = {
   line?: Line
   /** False when a new form opens while the user is typing somewhere else. */
   autoFocus?: boolean
+  /** The amount and the currency are about to be typed. */
+  onTyping?: () => void
   onSave: (line: LineRequest) => Promise<void>
   onDelete?: () => Promise<void>
   onClose: () => void
 }
 
-export function LineForm({ ref, line, autoFocus = true, onSave, onDelete, onClose }: Props) {
+export function LineForm({ ref, line, autoFocus = true, onTyping, onSave, onDelete, onClose }: Props) {
   const id = useId()
-  const state = useEditForm<Fields>({
+  const saved: Fields = {
     type: line?.type,
     name: line?.name ?? '',
     currency: line?.currency ?? 'CZK',
     amount: line ? formatQuantity(line.amount) : '',
     note: line?.note ?? '',
-  })
-  const { fields, errors, saving, change, submit } = state
+  }
+  const state = useEditForm(saved)
+  const { fields, errors, saving, submit } = state
   const bought = line?.purchases.length ?? 0
   // Purchases may have been added on another device after a currency was chosen here.
   const currency = line && bought > 0 ? line.currency : fields.currency
@@ -38,6 +41,11 @@ export function LineForm({ ref, line, autoFocus = true, onSave, onDelete, onClos
   let hint: string | undefined
   if (bought > 0) hint = 'Nákupy se k němu přičtou samy. Když mimo ně nic nemáte, napište 0.'
   else if (currency !== 'CZK') hint = 'Bez nákupů, ty se zapisují zvlášť a k částce se přičtou. Může být i 0.'
+
+  function change(values: Partial<Fields>) {
+    if (fields.amount === saved.amount && currency === saved.currency) onTyping?.()
+    state.change(values)
+  }
 
   function send(form: HTMLFormElement) {
     const { type } = fields
